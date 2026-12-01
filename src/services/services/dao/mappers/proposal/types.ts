@@ -66,11 +66,8 @@ function getBaseMetadata(proposalMetadataDTO: PMLambdaProposal): BaseProposalMet
   const values = { ...baseProposalMetadata }
 
   if ("execute_handler" in proposalMetadataDTO && proposalMetadataDTO.execute_handler.packed_argument) {
-    const parser = new Parser()
-    const unpacked_argument = unpackDataBytes(
-      { bytes: proposalMetadataDTO.execute_handler.packed_argument },
-      parser.parseMichelineExpression(proposalMetadataDTO.execute_handler.packed_argument) as MichelsonType
-    )
+    // The argument is unpacked without a type; the handler's schema below gives it its shape.
+    const unpacked_argument = unpackDataBytes({ bytes: proposalMetadataDTO.execute_handler.packed_argument })
 
     if (proposalMetadataDTO.execute_handler.handler_name === "update_contract_delegate_proposal") {
       const update_contract_delegate_schema = new Schema(update_contract_delegate_type_michelson as MichelsonData)
@@ -330,10 +327,9 @@ export class LambdaProposal extends Proposal {
       lambdaMetadata.lambdaType = "execute_handler"
       lambdaMetadata.lambdaHandler = proposalMetadataDTO.execute_handler
       try {
-        lambdaMetadata.lambdaHandler.unpacked_argument = unpackDataBytes(
-          { bytes: lambdaMetadata.lambdaHandler.packed_argument },
-          parser.parseMichelineExpression(lambdaMetadata.lambdaHandler?.packed_argument) as MichelsonType
-        )
+        lambdaMetadata.lambdaHandler.unpacked_argument = unpackDataBytes({
+          bytes: lambdaMetadata.lambdaHandler.packed_argument
+        })
 
         if (lambdaMetadata.lambdaHandler.handler_name === "transfer_proposal") {
           const transfer_michelson =
