@@ -112,9 +112,10 @@ export const connectWithBeacon = async (
   // In Beacon SDK 4.7.0+, requestPermissions only accepts scopes, not network
   await wallet.requestPermissions()
 
-  const accounts: any[] = JSON.parse(localStorage.getItem("beacon:accounts") as string)
-
-  const network = accounts[0].network.type as Network
+  // Read the network from the account just approved. Beacon's stored account list keeps earlier
+  // sessions after a disconnect, so its first entry is not necessarily this one.
+  const activeAccount = await wallet.client.getActiveAccount()
+  const network = (activeAccount?.network?.type ?? envNetwork) as Network
 
   return {
     network,
