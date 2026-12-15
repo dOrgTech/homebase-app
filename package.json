@@ -31,6 +31,8 @@
     "@mui/styles": "^6.5.0",
     "@tanstack/react-query": "^5.100.10",
     "@taquito/beacon-wallet": "^25.2.0",
+    "@taquito/http-utils": "^25.2.0",
+    "@taquito/rpc": "^25.2.0",
     "@taquito/signer": "^25.2.0",
     "@taquito/taquito": "^25.2.0",
     "@taquito/tzip12": "^25.2.0",

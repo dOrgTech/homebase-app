@@ -1,7 +1,7 @@
 import { TezosToolkit } from "@taquito/taquito"
 import { validateAddress, encodeKey, encodeKeyHash } from "@taquito/utils"
 import { TokenSchema, Schema } from "@taquito/michelson-encoder"
-import { rpcNodes } from "services/beacon"
+import { createTezosRpc } from "services/beacon"
 import { assertNever } from "assert-never"
 import { trackAppError } from "services/supportNotification"
 import type { token, tokenValueType } from "."
@@ -346,7 +346,7 @@ async function parseContractScript(c: any, initTokenTable: Record<string, tokenV
 async function getContractEndpoints(network: string, contractAddress: string) {
   try {
     const tezosNetwork = network === "shadownet" ? "shadownet" : "mainnet"
-    const tezos = new TezosToolkit(rpcNodes[tezosNetwork])
+    const tezos = new TezosToolkit(createTezosRpc(tezosNetwork))
     const contract = await tezos.contract.at(contractAddress)
     const endpoints = await parseContractScript(contract, {})
     console.log("Endpoints:", endpoints)
