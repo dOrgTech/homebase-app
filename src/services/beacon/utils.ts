@@ -4,6 +4,7 @@ import { BeaconWallet } from "@taquito/beacon-wallet"
 import { MichelCodecPacker, TezosToolkit } from "@taquito/taquito"
 import { Tzip16Module } from "@taquito/tzip16"
 import { EnvKey, getEnv } from "services/config"
+import { createRpcClient } from "./rpc"
 
 export type Network = "mainnet" | "shadownet" | "etherlink_shadownet" | "etherlink_mainnet"
 
@@ -13,6 +14,15 @@ export const rpcNodes: Record<Network, string> = {
   etherlink_shadownet: "https://node.shadownet.etherlink.com",
   etherlink_mainnet: "https://node.mainnet.etherlink.com"
 }
+
+// Tried in order after the node above when it is down or its head has stopped moving.
+const rpcFallbacks: Partial<Record<Network, string[]>> = {
+  mainnet: ["https://rpc.tzkt.io/mainnet", "https://rpc.tzbeta.net", "https://mainnet.smartpy.io"],
+  shadownet: ["https://rpc.tzkt.io/shadownet"]
+}
+
+export const createTezosRpc = (network: Network) =>
+  createRpcClient([rpcNodes[network], ...(rpcFallbacks[network] ?? []).filter(url => url !== rpcNodes[network])])
 
 export const networkDotColorMap: Record<Network, string> = {
   mainnet: "#9EEE5D",
@@ -81,7 +91,7 @@ export const createWallet = (network: Network) => {
 }
 
 export const createTezos = (network: Network) => {
-  const tezos = new TezosToolkit(rpcNodes[network])
+  const tezos = new TezosToolkit(createTezosRpc(network))
   tezos.setPackerProvider(new MichelCodecPacker())
   tezos.addExtension(new Tzip16Module())
   return tezos
