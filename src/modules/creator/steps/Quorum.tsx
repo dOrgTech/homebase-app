@@ -1,7 +1,5 @@
-import { Grid, styled, Typography, Box, Tooltip, Slider, Radio, Paper } from "@mui/material"
+import { Grid, styled, Typography, Box, Tooltip, Radio } from "@mui/material"
 import makeStyles from "@mui/styles/makeStyles"
-import withStyles from "@mui/styles/withStyles"
-import withTheme from "@mui/styles/withTheme"
 import { TextField } from "formik-mui"
 import React, { useContext, useEffect, useState } from "react"
 import { Field, Form, Formik, FormikErrors } from "formik"
@@ -12,56 +10,16 @@ import { CreatorContext, ActionTypes, QuorumSettings } from "modules/creator/sta
 import { InfoRounded } from "@mui/icons-material"
 import { TitleBlock } from "modules/common/TitleBlock"
 import { FieldChange, handleChange } from "../utils"
-
-const GridNoPadding = styled(Grid)({
-  paddingLeft: "8px !important"
-})
+import StyledSlider, { CustomSliderValue, SliderContainer } from "components/ui/StyledSlider"
 
 const StylerContainer = styled(Grid)({
   marginTop: 80
 })
 
-const CustomSliderValue = styled(withTheme(Paper))(props => ({
-  boxShadow: "none",
-  height: 54,
-  display: "flex",
-  alignItems: "center",
-  justifyContent: "center",
-  background: "#2F3438",
-  borderRadius: 8,
-  width: "100%"
-}))
-
 const Value = styled(Typography)({
   textAlign: "center",
   padding: "15%"
 })
-
-const StyledSlider = withStyles({
-  root: {
-    textAlign: "center",
-    width: "100%",
-    height: 4.5
-  },
-  valueLabel: {
-    textAlign: "center"
-  },
-  thumb: {
-    height: 20,
-    width: 20,
-    top: "36.5%",
-    backgroundColor: "#fff",
-    border: "3px solid #fff"
-  },
-  track: {
-    backgroundColor: "#4BCF93",
-    borderRadius: "4px",
-    height: 4.5
-  },
-  rail: {
-    height: 4.5
-  }
-})(Slider)
 
 const ErrorText = styled(Typography)({
   display: "flex",
@@ -304,6 +262,7 @@ const QuorumForm = ({
                         placeholder="00"
                         inputProps={{ min: 0, max: 100, step: 1 }}
                         component={TextField}
+                        variant="standard"
                         InputProps={{
                           endAdornment: <ValueText color="textSecondary">%</ValueText>
                         }}
@@ -348,6 +307,7 @@ const QuorumForm = ({
                         placeholder="00"
                         inputProps={{ min: 0, max: 100, step: 1 }}
                         component={TextField}
+                        variant="standard"
                         InputProps={{
                           endAdornment: <ValueText color="textSecondary">%</ValueText>
                         }}
@@ -385,6 +345,7 @@ const QuorumForm = ({
                         placeholder="00"
                         inputProps={{ min: 0, max: 100, step: 1 }}
                         component={TextField}
+                        variant="standard"
                         InputProps={{
                           endAdornment: <ValueText color="textSecondary">%</ValueText>
                         }}
@@ -425,6 +386,7 @@ const QuorumForm = ({
                         placeholder="00"
                         inputProps={{ min: 0, max: 100, step: 1 }}
                         component={TextField}
+                        variant="standard"
                         InputProps={{
                           endAdornment: <ValueText color="textSecondary">%</ValueText>
                         }}
@@ -464,6 +426,7 @@ const QuorumForm = ({
                         placeholder="00"
                         inputProps={{ min: 0, max: 100, step: 1 }}
                         component={TextField}
+                        variant="standard"
                         InputProps={{
                           endAdornment: <ValueText color="textSecondary">%</ValueText>
                         }}
@@ -491,7 +454,7 @@ const QuorumForm = ({
         </>
       ) : (
         <StylerContainer container direction="row" alignItems="center">
-          <GridNoPadding item xs={8} sm={10}>
+          <SliderContainer item xs={8} sm={10}>
             <StyledSlider
               min={1}
               max={99}
@@ -500,7 +463,7 @@ const QuorumForm = ({
                 setFixedOfQuorum(newValue)
               }}
             />
-          </GridNoPadding>
+          </SliderContainer>
           <Grid item xs={4} sm={2} container direction="row" justifyContent="flex-end">
             <CustomSliderValue>
               <Value variant="subtitle1" color="textSecondary">

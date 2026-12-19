@@ -1,6 +1,5 @@
-import { Grid, Paper, styled, Typography, Slider, Box, Tooltip } from "@mui/material"
+import { Grid, Paper, styled, Typography, Box, Tooltip } from "@mui/material"
 import withStyles from "@mui/styles/withStyles"
-import withTheme from "@mui/styles/withTheme"
 import { TextField } from "formik-mui"
 import React, { useContext, useEffect, useState } from "react"
 import { Field, Form, Formik, FormikErrors, getIn } from "formik"
@@ -17,7 +16,7 @@ import BigNumber from "bignumber.js"
 import { mutezToXtz, parseUnits } from "services/contracts/utils"
 import { FieldChange, handleChange } from "../utils"
 import { useBlockchainInfo } from "services/contracts/baseDAO/hooks/useBlockchainInfo"
-import StyledSlider from "components/ui/StyledSlider"
+import StyledSlider, { CustomSliderValue, SliderContainer } from "components/ui/StyledSlider"
 
 const TimeBox = styled(Grid)(({ theme }) => ({
   background: theme.palette.primary.dark,
@@ -119,25 +118,13 @@ const ValueText = styled(Typography)(({ theme }) => ({
   fontWeight: 200
 }))
 
-const CustomSliderValue = styled(withTheme(Paper))(props => ({
-  boxShadow: "none",
-  height: 54,
-  display: "flex",
-  alignItems: "center",
-  justifyContent: "center",
-  background: "#2F3438",
-  borderRadius: 8,
-  width: "100%"
-}))
-
 const Value = styled(Typography)({
   textAlign: "center",
   padding: "15%"
 })
 
 const ProgressBarContainer = styled(Grid)({
-  marginTop: 8,
-  paddingLeft: 6
+  marginTop: 8
 })
 
 const styles = {
@@ -757,6 +744,7 @@ const GovernanceForm = ({ submitForm, values, setFieldValue, errors, touched, se
                   placeholder="00"
                   inputProps={{ min: 0, defaultValue: 0, step: 0.01 }}
                   component={TextField}
+                  variant="standard"
                   validate={(value: string) => {
                     let error
                     if (
@@ -798,7 +786,7 @@ const GovernanceForm = ({ submitForm, values, setFieldValue, errors, touched, se
         </Typography>
 
         <ProgressBarContainer container direction="row" alignItems="center">
-          <Grid item xs={8} sm={10}>
+          <SliderContainer item xs={8} sm={10}>
             <Field name="returnedTokenPercentage">
               {() => (
                 <StyledSlider
@@ -807,7 +795,7 @@ const GovernanceForm = ({ submitForm, values, setFieldValue, errors, touched, se
                 />
               )}
             </Field>
-          </Grid>
+          </SliderContainer>
           <Grid item xs={4} sm={2} container direction="row" justifyContent="flex-end">
             <CustomSliderValue>
               <Value variant="subtitle1" color="textSecondary">
@@ -834,6 +822,7 @@ const GovernanceForm = ({ submitForm, values, setFieldValue, errors, touched, se
                   inputProps={{ min: 0.000001, defaultValue: 0, step: 0.01 }}
                   placeholder="00"
                   component={TextField}
+                  variant="standard"
                   onClick={() => setFieldTouched("minXtzAmount")}
                   // onChange={(e: any) => controlMaxFieldLimit("minXtzAmount", e)}
                 />
@@ -862,6 +851,7 @@ const GovernanceForm = ({ submitForm, values, setFieldValue, errors, touched, se
                   type="number"
                   placeholder="00"
                   component={TextField}
+                  variant="standard"
                   inputProps={{ min: 0.000001, defaultValue: 0, step: 0.01 }}
                   onClick={() => setFieldTouched("maxXtzAmount")}
                   // onChange={(e: any) => controlMaxFieldLimit("maxXtzAmount", e)}

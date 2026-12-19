@@ -69,8 +69,6 @@ export interface NavigationBarProps {
 
 export type DAOTemplate = "lambda" | "lite" | "lambda-etherlink"
 
-export type DeploymentMethod = "managed" | "self-deployed"
-
 type DeploymentStatus = {
   deploying: boolean
   successful: boolean

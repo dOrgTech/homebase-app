@@ -4,7 +4,7 @@ import { useHistory } from "react-router-dom"
 
 import Rocket from "assets/img/rocket.svg"
 import { useOriginate } from "services/contracts/baseDAO/hooks/useOriginate"
-import { getTokensInfo, CreatorContext, ActionTypes, MigrationParams, DeploymentMethod } from "modules/creator/state"
+import { getTokensInfo, CreatorContext, ActionTypes, MigrationParams } from "modules/creator/state"
 import { MetadataCarrierParameters } from "services/contracts/metadataCarrier/types"
 import { DeploymentLoader } from "../components/DeploymentLoader"
 import { useCreatorRouteValidation } from "modules/creator/components/ProtectedRoute"
@@ -64,17 +64,20 @@ export const Review: React.FC = () => {
   } = useOriginate(state.data.template)
   const history = useHistory()
 
-  const historyState = history.location?.state as { method: DeploymentMethod }
-  const deploymentMethod = historyState.method
+  // Deployment starts as soon as this step opens, so it only runs when the summary step sent the user here.
+  const confirmed = (history.location.state as { deploy?: boolean } | undefined)?.deploy
 
   // TODO: Fix infinite calling here
   useEffect(() => {
     ;(async () => {
-      if (!validDAOData && info && metadataCarrierParams && deploymentMethod) {
+      if (!confirmed) {
+        history.replace(`summary`)
+        return
+      }
+      if (!validDAOData && info && metadataCarrierParams) {
         mutate({
           metadataParams: metadataCarrierParams,
-          params: info,
-          deploymentMethod
+          params: info
         })
       }
     })()

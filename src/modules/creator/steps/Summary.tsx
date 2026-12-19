@@ -145,9 +145,9 @@ export const Summary = (): JSX.Element => {
       type: ActionTypes.UPDATE_NAVIGATION_BAR,
       next: {
         handler: () => {
-          history.push(`type`)
+          history.push(`review`, { deploy: true })
         },
-        text: "Continue"
+        text: "Deploy DAO"
       },
       back: {
         handler: () => history.push(`quorum`),

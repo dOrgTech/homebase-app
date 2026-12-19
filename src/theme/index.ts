@@ -170,6 +170,8 @@ export const theme = createTheme({
           "marginLeft": 15,
           "lineHeight": "40px",
           "&.Mui-completed": {
+            color: "#BFC5CA",
+            opacity: 1,
             fontWeight: 300
           },
           "&.Mui-active": {

@@ -1,6 +1,5 @@
 import { Grid, Paper, Slider, styled, Typography } from "@mui/material"
 import withStyles from "@mui/styles/withStyles"
-import withTheme from "@mui/styles/withTheme"
 import { useRef } from "react"
 
 const StyledSlider = withStyles({
@@ -15,7 +14,7 @@ const StyledSlider = withStyles({
   thumb: {
     height: 20,
     width: 20,
-    top: "36.5%",
+    top: "50%",
     backgroundColor: "#fff",
     border: "3px solid #fff"
   },
@@ -29,7 +28,13 @@ const StyledSlider = withStyles({
   }
 })(Slider)
 
-export const CustomSliderValue = styled(withTheme(Paper))(props => ({
+// Leaves room for the thumb, which extends past both ends of the rail, and a gap before the value box.
+export const SliderContainer = styled(Grid)({
+  paddingLeft: 18,
+  paddingRight: 26
+})
+
+export const CustomSliderValue = styled(Paper)({
   boxShadow: "none",
   height: 54,
   display: "flex",
@@ -38,7 +43,7 @@ export const CustomSliderValue = styled(withTheme(Paper))(props => ({
   background: "#2F3438",
   borderRadius: 8,
   width: "100%"
-}))
+})
 
 export const StyledSliderWithValue = ({
   defaultValue,
@@ -59,8 +64,8 @@ export const StyledSliderWithValue = ({
   const safeMax = typeof max === "number" ? max : 100
   const initialValue = Math.max(safeMin, Math.min(safeMax, Number.isFinite(defaultValue) ? defaultValue : 0))
   return (
-    <Grid container direction="row" alignItems="center" style={{ marginTop: 8, paddingLeft: 6 }}>
-      <Grid item xs={8} sm={10}>
+    <Grid container direction="row" alignItems="center" style={{ marginTop: 8 }}>
+      <SliderContainer item xs={8} sm={10}>
         <StyledSlider
           defaultValue={initialValue}
           min={safeMin}
@@ -76,7 +81,7 @@ export const StyledSliderWithValue = ({
             }, 100)
           }}
         />
-      </Grid>
+      </SliderContainer>
       <Grid item xs={4} sm={2} container direction="row" justifyContent="flex-end">
         <CustomSliderValue>
           <Typography

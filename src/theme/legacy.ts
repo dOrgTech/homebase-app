@@ -117,6 +117,8 @@ export const legacyTheme = createTheme({
           "display": "flex",
           "alignItems": "center",
           "&.Mui-completed": {
+            color: "#BFC5CA",
+            opacity: 1,
             fontWeight: 300
           },
           "&.Mui-active": {
