@@ -1,3 +1,4 @@
+import { RegistryChange, decodeRegistryDiff } from "./registryDiff"
 import BigNumber from "bignumber.js"
 import dayjs from "dayjs"
 import lambdaProposeCode from "services/contracts/baseDAO/lambdaDAO/michelson/proposelambda"
@@ -15,7 +16,6 @@ import update_guardian_type_michelson from "../../../../contracts/baseDAO/lambda
 import configuration_proposal_type_michelson from "../../../../contracts/baseDAO/lambdaDAO/michelson/supported_lambda_types/configuration_proposal_type.json"
 import { PMLambdaProposal } from "services/contracts/baseDAO/lambdaDAO/types"
 import { HUMANITEZ_DAO } from "services/config"
-import { hexStringToBytes } from "services/utils/utils"
 
 export enum IndexerStatus {
   CREATED = "created",
@@ -273,10 +273,7 @@ interface LambdaProposalMetadata extends BaseProposalMetadata {
   lambdaType: "add_handler" | "remove_handler" | "execute_handler" | ""
   lambdaHandler: any
   transfers: Transfer[]
-  list: {
-    key: string
-    value: string
-  }[]
+  list: RegistryChange[]
 }
 
 export class LambdaProposal extends Proposal {
@@ -345,10 +342,7 @@ export class LambdaProposal extends Proposal {
           }
 
           if (registry_diff) {
-            lambdaMetadata.list = registry_diff.map((item: any) => ({
-              key: hexStringToBytes(item[0]),
-              value: hexStringToBytes(item[1])
-            }))
+            lambdaMetadata.list = decodeRegistryDiff(registry_diff)
           }
         }
       } catch (error) {
