@@ -1,4 +1,4 @@
-import React, { useContext, useEffect, useMemo } from "react"
+import React, { useContext, useEffect, useMemo, useState } from "react"
 import { Button, Grid, Box, styled, Typography } from "@mui/material"
 import { useHistory } from "react-router-dom"
 
@@ -63,6 +63,9 @@ export const Review: React.FC = () => {
     activeState
   } = useOriginate(state.data.template)
   const history = useHistory()
+  // The creator's state is cleared once the DAO exists, so keep the name for the heading.
+  const [daoName] = useState(info.orgSettings.name)
+  const finished = !!data?.address && activeState === states.length
 
   // Deployment starts as soon as this step opens, so it only runs when the summary step sent the user here.
   const confirmed = (history.location.state as { deploy?: boolean } | undefined)?.deploy
@@ -110,11 +113,11 @@ export const Review: React.FC = () => {
 
               <Grid item container direction="row" justifyContent="center">
                 <Typography variant="h4" color="textSecondary">
-                  Deploying
+                  {finished ? "Deployed" : "Deploying"}
                 </Typography>
                 <CustomText color="secondary" variant="h4">
                   {" "}
-                  {state.data.orgSettings.name}
+                  {daoName}
                 </CustomText>
                 <Typography variant="h4" color="textSecondary">
                   {" "}
@@ -126,7 +129,7 @@ export const Review: React.FC = () => {
 
             <Grid item xs={12} container justifyContent="center">
               <Box>
-                {data && data.address ? (
+                {finished && data ? (
                   <CustomButton
                     color="secondary"
                     variant="outlined"

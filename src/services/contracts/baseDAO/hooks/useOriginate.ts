@@ -211,12 +211,12 @@ export const useOriginate = (template: DAOTemplate) => {
       const indexed = await waitForIndexation(contract.address)
 
       updatedStates[o + 4] = {
-        activeText: `Deployling Lite DAO`,
+        activeText: `Setting up the Lite DAO for off-chain polls`,
         completedText: ""
       }
 
       setActiveState(o + 4)
-      setStates(updatedStates)
+      setStates([...updatedStates])
 
       if (wallet) {
         const values = {
@@ -244,24 +244,22 @@ export const useOriginate = (template: DAOTemplate) => {
           throw new Error(data.message)
         }
 
-        updatedStates[o + 4] = {
-          activeText: "",
-          completedText: "Successfully deployed Lite DAO"
-        }
-
-        setActiveState(o + 5)
-        setStates(updatedStates)
-
-        updatedStates[o + 5] = {
-          ...updatedStates[o + 5],
-          completedText: indexed
-            ? `Deployed ${metadataParams.metadata.unfrozenToken.name} successfully`
-            : `Deployed ${metadataParams.metadata.unfrozenToken.name} successfully, but metadata has not been indexed yet. This usually takes a few minutes, your DAO page may not be available yet.`
-        }
-
-        setActiveState(o + 6)
-        setStates(updatedStates)
+        updatedStates[o + 4] = { activeText: "", completedText: "Set up the Lite DAO" }
+      } else {
+        // Only without a browser wallet (local sandbox): the Lite DAO needs a wallet signature.
+        updatedStates[o + 4] = { activeText: "", completedText: "Skipped the Lite DAO: no wallet to sign it" }
       }
+
+      // The last step always completes, so the page only offers the DAO once every step is done.
+      updatedStates[o + 5] = {
+        activeText: "",
+        completedText: indexed
+          ? `Deployed ${metadataParams.metadata.unfrozenToken.name} successfully`
+          : `Deployed ${metadataParams.metadata.unfrozenToken.name} successfully, but metadata has not been indexed yet. This usually takes a few minutes, your DAO page may not be available yet.`
+      }
+
+      setActiveState(o + 6)
+      setStates([...updatedStates])
 
       AnalyticsService.track("Completed DAO indexation", {
         daoName: params.orgSettings.name,

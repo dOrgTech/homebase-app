@@ -130,7 +130,13 @@ const CouncilForm: React.FC<{
               component={CustomFormikTextField}
               inputProps={{ min: 1, max: values.members.length }}
               InputProps={{
-                endAdornment: <InputAdornment position="end">of {values.members.length}</InputAdornment>
+                endAdornment: (
+                  <InputAdornment position="end">
+                    <Typography variant="subtitle2" color="textSecondary">
+                      of {values.members.length}
+                    </Typography>
+                  </InputAdornment>
+                )
               }}
             />
           </CustomInputContainer>
@@ -151,7 +157,15 @@ const CouncilForm: React.FC<{
               type="number"
               component={CustomFormikTextField}
               inputProps={{ min: 1 }}
-              InputProps={{ endAdornment: <InputAdornment position="end">minutes</InputAdornment> }}
+              InputProps={{
+                endAdornment: (
+                  <InputAdornment position="end">
+                    <Typography variant="subtitle2" color="textSecondary">
+                      minutes
+                    </Typography>
+                  </InputAdornment>
+                )
+              }}
             />
           </CustomInputContainer>
           {errors.periodMinutes ? <ErrorText>{errors.periodMinutes}</ErrorText> : null}
