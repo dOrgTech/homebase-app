@@ -7,7 +7,6 @@ import {
   useTheme,
   InputAdornment,
   Tooltip,
-  Link,
   FormControlLabel,
   Radio,
   RadioGroup
@@ -21,7 +20,7 @@ import { Field, Form, Formik, FormikErrors, getIn } from "formik"
 import { TitleBlock } from "modules/common/TitleBlock"
 import { CreatorContext, ActionTypes, OrgSettings } from "modules/creator/state"
 import { GuardianMode } from "modules/creator/state/types"
-import { useTokenMetadata } from "services/contracts/baseDAO/hooks/useTokenMetadata"
+import { MetadataPendingError, useTokenMetadata } from "services/contracts/baseDAO/hooks/useTokenMetadata"
 import { useTezos } from "services/beacon/hooks/useTezos"
 import {
   InfoIconInput,
@@ -64,8 +63,12 @@ const DaoSettingsForm = withRouter(({ submitForm, values, setFieldValue, errors,
   const {
     data: tokenMetadata,
     isLoading: loading,
-    error
-  } = useTokenMetadata(values?.governanceToken?.address, values?.governanceToken?.tokenId)
+    error,
+    failureReason
+  } = useTokenMetadata(values?.governanceToken?.address, values?.governanceToken?.tokenId, { waitForMetadata: true })
+  // A token made moments ago may not have its metadata indexed yet; say so while the lookup retries.
+  const waitingForMetadata = loading && failureReason instanceof MetadataPendingError
+  const metadataMissing = error instanceof MetadataPendingError
 
   // A token just made in the token creator is filled in for the DAO.
   useEffect(() => {
@@ -147,7 +150,13 @@ const DaoSettingsForm = withRouter(({ submitForm, values, setFieldValue, errors,
               }}
             />
           </CustomInputContainer>
-          {errors.governanceToken?.address && touched.governanceToken?.address ? (
+          {waitingForMetadata ? (
+            <Typography variant="body2" color="textSecondary" style={{ marginTop: 8 }}>
+              Waiting for the token&apos;s metadata to be indexed...
+            </Typography>
+          ) : metadataMissing ? (
+            <ErrorText>This token&apos;s metadata has no symbol</ErrorText>
+          ) : errors.governanceToken?.address && touched.governanceToken?.address ? (
             <ErrorText>{errors.governanceToken?.address}</ErrorText>
           ) : null}
         </Grid>
@@ -374,11 +383,7 @@ export const DaoSettings = (): JSX.Element => {
         description={
           <DescriptionText variant="subtitle1">
             These settings will define the name, symbol, and initial distribution of your token. You will need a
-            pre-existing FA2 token to use as governance token. To deploy your own governance token you can go{" "}
-            <Link target="_blank" href="https://fa2-bakery.netlify.app/" color="secondary">
-              here
-            </Link>{" "}
-            and then come back.
+            pre-existing FA2 token to use as governance token. To deploy your own governance token, click Back twice.
           </DescriptionText>
         }
       ></TitleBlock>
