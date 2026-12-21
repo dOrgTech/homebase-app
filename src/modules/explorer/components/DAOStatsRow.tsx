@@ -97,12 +97,12 @@ const DAOStatsRowTezos = () => {
   return <StatGrid items={statItems} columns={4} />
 }
 
-interface IStatItem {
+export interface IStatItem {
   title: string
   value: number | string
 }
 
-const StatGrid: React.FC<{ items: IStatItem[]; columns: 3 | 4 }> = ({ items, columns }) => (
+export const StatGrid: React.FC<{ items: IStatItem[]; columns: 3 | 4 }> = ({ items, columns }) => (
   <Box sx={{ flexGrow: 1, width: "inherit" }}>
     <Grid container spacing={2}>
       {items.map(item => (
