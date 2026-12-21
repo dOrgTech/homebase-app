@@ -14,7 +14,6 @@ import { Config } from "../Config"
 import { ProposalDetails } from "../ProposalDetails"
 import { Proposals } from "../Proposals"
 import { Registry } from "../Registry"
-import { Treasury } from "../Treasury"
 import { Guardian } from "../Guardian"
 import { Settings } from "../Settings"
 import { Members } from "../Members"
@@ -118,9 +117,8 @@ export const DAORouter = (): JSX.Element => {
           <DAORoute path={`${match.url}/proposals`}>
             <Proposals />
           </DAORoute>
-          <DAORoute path={`${match.url}/treasury`}>
-            <Treasury />
-          </DAORoute>
+          {/* The treasury lives on the Home tab now; keep old links working. */}
+          <Redirect from={`${match.url}/treasury`} to={`${match.url}/overview`} />
           <DAORoute path={`${match.url}/registry`}>
             <Registry />
           </DAORoute>

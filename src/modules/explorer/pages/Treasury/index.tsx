@@ -1,18 +1,15 @@
 import React, { useMemo, useState } from "react"
-import { Button, Grid, Theme, Tooltip, Typography, useMediaQuery, useTheme } from "@mui/material"
+import { Button, Grid, Theme, Typography, useMediaQuery, useTheme } from "@mui/material"
 import { useDAOID } from "../DAO/router"
 import { BalancesTable } from "./components/BalancesTable"
 import { TransfersTable } from "./components/TransfersTable"
 import { TransferWithBN, useTransfers } from "../../../../services/contracts/baseDAO/hooks/useTransfers"
-import { useIsProposalButtonDisabled } from "../../../../services/contracts/baseDAO/hooks/useCycleInfo"
 import { styled } from "@mui/material"
 import { TabPanel } from "modules/explorer/components/TabPanel"
 import { NFTs } from "../NFTs"
 import TollIcon from "@mui/icons-material/Toll"
 import PaletteIcon from "@mui/icons-material/Palette"
 import ReceiptIcon from "@mui/icons-material/Receipt"
-import { SmallButton } from "modules/common/SmallButton"
-import { TreasuryDialog } from "./components/TreasuryDialog"
 import { SearchInput } from "../DAOList/components/Searchbar"
 import FilterAltIcon from "@mui/icons-material/FilterAlt"
 import { FilterTransactionsDialog } from "modules/explorer/components/FiltersTransactionsDialog"
@@ -82,7 +79,6 @@ export const Treasury: React.FC = () => {
   const theme = useTheme()
   const isMobileSmall = useMediaQuery(theme.breakpoints.down("lg"))
   const daoId = useDAOID()
-  const [openTransfer, setOpenTransfer] = useState(false)
   const [selectedTab, setSelectedTab] = React.useState(0)
   const [searchText, setSearchText] = useState("")
   const [filters, setFilters] = useState<TransactionsFilters>()
@@ -90,13 +86,8 @@ export const Treasury: React.FC = () => {
 
   const { data: transfers } = useTransfers(daoId)
 
-  const shouldDisable = useIsProposalButtonDisabled(daoId)
-
   const handleChangeTab = (newValue: number) => {
     setSelectedTab(newValue)
-  }
-  const onCloseTransfer = () => {
-    setOpenTransfer(false)
   }
 
   const currentTransfers = useMemo(() => {
@@ -201,21 +192,6 @@ export const Treasury: React.FC = () => {
                 </Grid>
               </TabsContainer>
             </Grid>
-            <Grid item>
-              {shouldDisable ? (
-                <Tooltip placement="bottom" title="Not on proposal creation period">
-                  <span>
-                    <SmallButton variant="contained" color="secondary" disabled>
-                      New Transfer
-                    </SmallButton>
-                  </span>
-                </Tooltip>
-              ) : (
-                <SmallButton variant="contained" color="secondary" onClick={() => setOpenTransfer(true)}>
-                  New Transfer
-                </SmallButton>
-              )}
-            </Grid>
           </Grid>
 
           <ItemGrid item>
@@ -229,6 +205,9 @@ export const Treasury: React.FC = () => {
 
             <TabPanel value={selectedTab} index={2}>
               <Grid container style={{ marginBottom: 32 }} direction="row" justifyContent="space-between">
+                <Grid item xs={isMobileSmall ? 6 : 4}>
+                  <SearchInput search={filterByName} />
+                </Grid>
                 <FiltersContainer
                   onClick={() => setOpenFiltersDialog(true)}
                   xs={isMobileSmall ? 6 : 2}
@@ -236,25 +215,17 @@ export const Treasury: React.FC = () => {
                   container
                   direction="row"
                   alignItems="center"
+                  justifyContent="flex-end"
                 >
                   <FilterAltIcon style={{ color: theme.palette.secondary.main, marginRight: 6 }} fontSize="small" />
                   <Typography color="secondary">Filter & Sort</Typography>
                 </FiltersContainer>
-                <Grid item xs={isMobileSmall ? 6 : 4}>
-                  <SearchInput search={filterByName} />
-                </Grid>
               </Grid>
               <TransfersTable transfers={currentTransfers || []} />
             </TabPanel>
           </ItemGrid>
         </TabsBox>
       </Grid>
-      <TreasuryDialog
-        shouldDisable={shouldDisable}
-        handleChangeTab={handleChangeTab}
-        open={openTransfer}
-        handleClose={onCloseTransfer}
-      />
       <FilterTransactionsDialog
         currentFilters={filters}
         saveFilters={handleFilters}

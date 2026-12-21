@@ -1,9 +1,8 @@
 import { Grid, styled, Theme, Typography, useMediaQuery, useTheme, alpha } from "@mui/material"
 import withStyles from "@mui/styles/withStyles"
 import makeStyles from "@mui/styles/makeStyles"
-import { ReactComponent as HouseIcon } from "assets/logos/home.svg"
+import { ReactComponent as DashboardIcon } from "assets/logos/dashboard.svg"
 import { ReactComponent as VotingIcon } from "assets/logos/voting.svg"
-import { ReactComponent as TreasuryIcon } from "assets/logos/treasury.svg"
 import { ReactComponent as RegistryIcon } from "assets/logos/list.svg"
 import { ReactComponent as UserIcon } from "assets/logos/user.svg"
 import { ReactComponent as MembersIcon } from "assets/logos/members.svg"
@@ -157,8 +156,8 @@ const getPages = (daoId: string, etherlinkDaoSelected: boolean): Page[] => {
   const defaultPages = [
     {
       pathId: "overview",
-      name: "Home",
-      icon: HouseIcon,
+      name: "Overview",
+      icon: DashboardIcon,
       href: etherlinkDaoSelected ? `/explorer/etherlink/dao/${daoId}` : `/explorer/dao/${daoId}`
     },
     {
@@ -166,12 +165,6 @@ const getPages = (daoId: string, etherlinkDaoSelected: boolean): Page[] => {
       name: "Proposals",
       icon: VotingIcon,
       href: etherlinkDaoSelected ? `/explorer/etherlink/dao/${daoId}/proposals` : `/explorer/dao/${daoId}/proposals`
-    },
-    {
-      pathId: "treasury",
-      name: "Treasury",
-      icon: TreasuryIcon,
-      href: etherlinkDaoSelected ? `/explorer/etherlink/dao/${daoId}/treasury` : `/explorer/dao/${daoId}/treasury`
     },
     {
       pathId: "registry",
@@ -272,10 +265,6 @@ export const NavigationMenu: React.FC<{ disableMobileMenu?: boolean }> = ({ disa
 
       if (!account && !etherlink.isConnected) {
         disabledPages.push("User")
-      }
-
-      if (isEtherlink) {
-        disabledPages.push("Treasury")
       }
 
       setPages(getPages(daoId || etherlinkDaoId, isEtherlink).filter(page => !disabledPages.includes(page.name)))

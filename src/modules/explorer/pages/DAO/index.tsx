@@ -8,6 +8,7 @@ import { useDAOID } from "./router"
 import { ContentContainer } from "../../components/ContentContainer"
 import { DAOStatsRow } from "../../components/DAOStatsRow"
 import { DAOEmailAlerts } from "../../components/DAOEmailAlerts"
+import { Treasury } from "../Treasury"
 import { PendingVotesBanner } from "../../components/PendingVotesBanner"
 import { useAlertsOutcomeToast } from "modules/explorer/hooks/useAlertsOutcomeToast"
 
@@ -190,6 +191,8 @@ export const DAOOverview: React.FC = () => {
         </Grid>
       </HeroContainer>
       <DAOStatsRow />
+
+      {data?.data.network?.startsWith("etherlink") ? null : <Treasury />}
 
       {data?.data.address && !data?.data.network?.startsWith("etherlink") ? (
         <DAOEmailAlerts daoAddress={data.data.address} daoName={data.data.name} />
