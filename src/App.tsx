@@ -68,6 +68,8 @@ const snackbarVariantStyle = {
 const SuccessSnackbar = styled(MaterialDesignContent)({
   "&.notistack-MuiContent-success": {
     backgroundColor: "#4BCF93 !important",
+    // Dark text on the light green, as on the green buttons; white was hard to read.
+    color: "#1c1f23 !important",
     ...snackbarVariantStyle
   }
 })
