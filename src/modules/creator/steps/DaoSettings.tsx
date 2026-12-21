@@ -12,7 +12,7 @@ import {
   Radio,
   RadioGroup
 } from "@mui/material"
-import { validateContractAddress } from "@taquito/utils"
+import { validateAddress, validateContractAddress } from "@taquito/utils"
 import { NO_GUARDIAN_ADDRESS, guardianAddressError, isNoGuardian } from "services/contracts/baseDAO/guardian"
 
 import { useHistory, withRouter } from "react-router"
@@ -35,6 +35,9 @@ import {
   SecondContainer,
   InfoIcon
 } from "components/ui/DaoCreator"
+
+// Set by the token creator's success page so the new token is filled in here.
+export const NEW_TOKEN_KEY = "creator:newToken"
 
 const GUARDIAN_OPTIONS: { mode: GuardianMode; title: string; description: string }[] = [
   {
@@ -63,6 +66,16 @@ const DaoSettingsForm = withRouter(({ submitForm, values, setFieldValue, errors,
     isLoading: loading,
     error
   } = useTokenMetadata(values?.governanceToken?.address, values?.governanceToken?.tokenId)
+
+  // A token just made in the token creator is filled in for the DAO.
+  useEffect(() => {
+    const newToken = sessionStorage.getItem(NEW_TOKEN_KEY)
+    if (newToken) {
+      sessionStorage.removeItem(NEW_TOKEN_KEY)
+      setFieldValue("governanceToken.address", newToken)
+      setFieldValue("governanceToken.tokenId", "0")
+    }
+  }, [setFieldValue])
 
   useEffect(() => {
     if (tokenMetadata) {
@@ -195,13 +208,14 @@ const DaoSettingsForm = withRouter(({ submitForm, values, setFieldValue, errors,
               <FormControlLabel
                 key={option.mode}
                 value={option.mode}
-                control={<Radio color="secondary" />}
+                style={{ alignItems: "flex-start", marginBottom: 12 }}
+                control={<Radio color="secondary" style={{ paddingTop: 4 }} />}
                 label={
-                  <Box style={{ padding: "6px 0" }}>
-                    <Typography variant="body2" color="textPrimary">
+                  <Box>
+                    <Typography variant="subtitle1" color="textSecondary" style={{ fontWeight: 400 }}>
                       {option.title}
                     </Typography>
-                    <Typography variant="body2" color="textSecondary">
+                    <Typography variant="subtitle2" color="textSecondary" style={{ opacity: 0.7 }}>
                       {option.description}
                     </Typography>
                   </Box>
@@ -316,7 +330,11 @@ const validateForm = (values: OrgSettings) => {
   if (!values.governanceToken.tokenMetadata) {
     errors.governanceToken = {
       ...errors.governanceToken,
-      address: "Could not find token"
+      address:
+        validateAddress(values.governanceToken.address) === 3 &&
+        validateContractAddress(values.governanceToken.address) !== 3
+          ? "That is a wallet address. Enter the token's contract address (KT1...)"
+          : "Could not find token"
     }
   }
 

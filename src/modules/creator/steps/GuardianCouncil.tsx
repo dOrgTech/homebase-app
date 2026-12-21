@@ -106,7 +106,7 @@ const CouncilForm: React.FC<{
                 </Box>
               ))}
               {values.members.length < MAX_COUNCIL_MEMBERS && (
-                <AddLink variant="body2" onClick={() => push("")}>
+                <AddLink variant="subtitle2" onClick={() => push("")}>
                   + Add member
                 </AddLink>
               )}
@@ -156,7 +156,7 @@ const CouncilForm: React.FC<{
           </CustomInputContainer>
           {errors.periodMinutes ? <ErrorText>{errors.periodMinutes}</ErrorText> : null}
           {period > 0 && (
-            <Typography variant="body2" color="textSecondary" style={{ marginTop: 12 }}>
+            <Typography variant="subtitle2" color="textSecondary" style={{ marginTop: 12, opacity: 0.7 }}>
               A veto takes {2 * period} to {4 * period} minutes, depending on when it starts. Members must keep their
               seat deposited to vote.
             </Typography>
