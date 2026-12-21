@@ -11,6 +11,7 @@ import fa2_single_asset_delegated from "services/contracts/token/assets/fa2_sing
 import { buildTokenStorage } from "services/contracts/token"
 import { BaseDAO } from "./class"
 import { getContract } from "./utils"
+import { councilTzktUrl } from "services/services/dao/hooks/useGuardianCouncil"
 import { BURN_ADDRESS } from "./addresses"
 import {
   COUNCIL_DESCRIPTION_PREFIX,
@@ -24,6 +25,25 @@ import {
 } from "./guardianCouncil"
 
 const KEY_NAME = "metadataKey"
+
+// The indexer skips a DAO whose governance token has no metadata in TzKT yet when it processes the DAO's
+// origination, so the council DAO is only created once TzKT knows the new council token.
+const waitForTokenMetadata = async (network: Network, token: string, timeoutMs = 300_000) => {
+  const deadline = Date.now() + timeoutMs
+  while (Date.now() < deadline) {
+    try {
+      const res = await fetch(`${councilTzktUrl(network)}/v1/tokens?contract=${token}&tokenId=0&select=metadata`)
+      const [metadata] = await res.json()
+      if (metadata?.symbol) {
+        return
+      }
+    } catch (e) {
+      console.warn("Waiting for the council token metadata", e)
+    }
+    await new Promise(resolve => setTimeout(resolve, 5000))
+  }
+  throw new Error("The council token was not indexed in time. Please try again later.")
+}
 
 type Progress = (step: number, activeText: string, completedText?: string) => void
 
@@ -81,6 +101,8 @@ export const originateWithCouncil = async ({ tezos, network, params, mainMetadat
     .send()
   await first.confirmation(1)
   const [tokenAddress, councilCarrier, mainCarrier] = await first.getOriginatedContractAddresses()
+  progress(0, "Waiting for the council token to be indexed")
+  await waitForTokenMetadata(network, tokenAddress)
   progress(0, "", `Created the council token ${tokenAddress}`)
 
   progress(1, "Creating the guardian council")
