@@ -204,10 +204,10 @@ export const ProposalsList: React.FC<Props> = ({
                   )
                 )}
               </Grid>
+            ) : listOfProposals.length > 0 ? (
+              <EmptyState message="No proposals match the applied filters" small />
             ) : (
-              <EmptyState
-                message={listOfProposals.length > 0 ? "No proposals match these filters…" : "No proposals here yet…"}
-              />
+              <EmptyState message="No proposals here yet…" />
             )}
           </Grid>
           {showFullList ? (
