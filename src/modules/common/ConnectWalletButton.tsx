@@ -1,6 +1,17 @@
 import React from "react"
+import { styled } from "@mui/material"
 import { TezosToolkit } from "@taquito/taquito"
 import { SmallButton } from "./SmallButton"
+
+// The toolbar button stays neutral: the accent color is kept for the one action of each view.
+const NeutralButton = styled(SmallButton)({
+  "fontSize": "14px",
+  "backgroundColor": "#E1E4E8",
+  "color": "#1c1f23",
+  "&:hover": {
+    backgroundColor: "#C9CED4"
+  }
+})
 
 export const ConnectWalletButton = ({
   connect,
@@ -9,25 +20,11 @@ export const ConnectWalletButton = ({
   connect: () => Promise<TezosToolkit | string>
   variant?: string
 }) => {
-  if (variant === "header") {
+  if (variant === "header" || variant === "explorer") {
     return (
-      <SmallButton color="secondary" variant="contained" style={{ fontSize: "14px" }} onClick={() => connect()}>
+      <NeutralButton variant="contained" onClick={() => connect()}>
         Connect Wallet
-      </SmallButton>
-    )
-  }
-  if (variant === "explorer") {
-    return (
-      <SmallButton
-        color="secondary"
-        variant="contained"
-        style={{ fontSize: "14px" }}
-        onClick={() => {
-          connect()
-        }}
-      >
-        Connect Wallet
-      </SmallButton>
+      </NeutralButton>
     )
   }
   return (
