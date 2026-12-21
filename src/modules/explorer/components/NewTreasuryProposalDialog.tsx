@@ -24,6 +24,7 @@ import { ProposalFormInput } from "./ProposalFormInput"
 import { BatchBar } from "./BatchBar"
 import { useDAOID } from "../pages/DAO/router"
 import { LambdaDAO } from "services/contracts/baseDAO/lambdaDAO"
+import { totalDeposited, treasuryHoldings } from "services/contracts/baseDAO/treasuryHoldings"
 
 export type Asset = Token | { symbol: "XTZ" }
 
@@ -171,8 +172,14 @@ export const NewTreasuryProposalDialog: React.FC<{ open: boolean }> = ({ open })
 
   const currentTransfer = transfers[activeTransfer - 1]
 
-  const daoAssets = daoHoldings
-    ? [...daoHoldings, { balance: tezosBalance || new BigNumber(0), token: { symbol: "XTZ" } }]
+  // Members' deposits are not treasury, so the governance token only shows what lies beyond them.
+  const daoTreasury = useMemo(
+    () => (daoHoldings && dao ? treasuryHoldings(daoHoldings, dao.data.token, totalDeposited(ledger)) : undefined),
+    [daoHoldings, dao, ledger]
+  )
+
+  const daoAssets = daoTreasury
+    ? [...daoTreasury, { balance: tezosBalance || new BigNumber(0), token: { symbol: "XTZ" } }]
     : []
 
   const assetOptions = daoAssets.filter(a => a.token.symbol).map(a => a.token)
@@ -189,16 +196,8 @@ export const NewTreasuryProposalDialog: React.FC<{ open: boolean }> = ({ open })
   }, [open, reset])
 
   useEffect(() => {
-    let result = 0
-    if (currentTransfer !== undefined && currentTransfer.asset?.symbol.toString() !== "XTZ") {
-      result =
-        (currentAssetBalance ? currentAssetBalance?.balance.toNumber() : 0) -
-        (ledger && ledger[0] ? ledger[0].staked.toNumber() : 0)
-    } else {
-      result = currentAssetBalance ? currentAssetBalance?.balance.toNumber() : 0
-    }
-    setMax(result)
-  }, [index, setValue, max, currentAssetBalance, currentTransfer, ledger])
+    setMax(currentAssetBalance ? currentAssetBalance.balance.toNumber() : 0)
+  }, [index, setValue, max, currentAssetBalance, currentTransfer])
 
   return (
     <DialogContent style={{ paddingBottom: 29, paddingTop: 24 }}>
@@ -349,16 +348,7 @@ export const NewTreasuryProposalDialog: React.FC<{ open: boolean }> = ({ open })
                     <Grid item>
                       {daoAssets ? (
                         <AmountContainer item container direction="row" justifyContent="flex-end">
-                          {currentAssetBalance !== undefined &&
-                          currentTransfer !== undefined &&
-                          currentTransfer.asset?.symbol.toString() !== "XTZ" ? (
-                            <AmountText>
-                              {(
-                                (currentAssetBalance ? currentAssetBalance?.balance.toNumber() : 0) -
-                                (ledger && ledger[0] ? ledger[0].staked.toNumber() : 0)
-                              ).toString() || "-"}
-                            </AmountText>
-                          ) : currentAssetBalance !== undefined && currentTransfer !== undefined ? (
+                          {currentAssetBalance !== undefined && currentTransfer !== undefined ? (
                             <AmountText>{currentAssetBalance?.balance.toString() || "-"}</AmountText>
                           ) : null}
                           <AmountText>

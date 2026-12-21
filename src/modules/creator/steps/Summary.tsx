@@ -6,6 +6,7 @@ import { TitleBlock } from "modules/common/TitleBlock"
 import { toShortAddress } from "services/contracts/utils"
 import { Blockie } from "modules/common/Blockie"
 import { CopyButton } from "modules/explorer/components/CopyButton"
+import { isNoGuardian } from "services/contracts/baseDAO/guardian"
 
 const ThirdContainer = styled(Grid)({
   marginTop: 40,
@@ -255,11 +256,19 @@ export const Summary = (): JSX.Element => {
                 </KeyLabel>
               </Grid>
               <Grid item xs={7} container direction="row" alignItems="center" justifyContent="flex-end">
-                <Blockie style={{ marginRight: 8 }} address={state.data.orgSettings.guardian} size={24} />
-                <AdminAddress variant="subtitle2" color="textSecondary" align="right" style={{ marginRight: 8 }}>
-                  {toShortAddress(state.data.orgSettings.guardian)}
-                </AdminAddress>
-                <CopyButton text={state.data.orgSettings.guardian} />
+                {isNoGuardian(state.data.orgSettings.guardian) ? (
+                  <AdminAddress variant="subtitle2" color="textSecondary" align="right">
+                    None (no veto)
+                  </AdminAddress>
+                ) : (
+                  <>
+                    <Blockie style={{ marginRight: 8 }} address={state.data.orgSettings.guardian} size={24} />
+                    <AdminAddress variant="subtitle2" color="textSecondary" align="right" style={{ marginRight: 8 }}>
+                      {toShortAddress(state.data.orgSettings.guardian)}
+                    </AdminAddress>
+                    <CopyButton text={state.data.orgSettings.guardian} />
+                  </>
+                )}
               </Grid>
             </Grid>
           </ThirdContainerRowOdd>

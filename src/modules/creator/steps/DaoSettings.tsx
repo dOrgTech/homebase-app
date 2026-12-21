@@ -1,6 +1,18 @@
 import React, { useContext, useEffect } from "react"
-import { Grid, Typography, Box, useMediaQuery, useTheme, InputAdornment, Tooltip, Link } from "@mui/material"
-import { validateContractAddress, validateAddress } from "@taquito/utils"
+import {
+  Grid,
+  Typography,
+  Box,
+  useMediaQuery,
+  useTheme,
+  InputAdornment,
+  Tooltip,
+  Link,
+  Checkbox,
+  FormControlLabel
+} from "@mui/material"
+import { validateContractAddress } from "@taquito/utils"
+import { NO_GUARDIAN_ADDRESS, guardianAddressError, isNoGuardian } from "services/contracts/baseDAO/guardian"
 
 import { useHistory, withRouter } from "react-router"
 import { useRouteMatch } from "react-router-dom"
@@ -147,34 +159,55 @@ const DaoSettingsForm = withRouter(({ submitForm, values, setFieldValue, errors,
         <Grid item xs={12}>
           <Typography variant="subtitle1" color="textSecondary">
             {" "}
-            Guardian Address{" "}
+            Guardian{" "}
           </Typography>
         </Grid>
+        {!isNoGuardian(values.guardian) && (
+          <Grid item xs={12}>
+            <CustomInputContainer>
+              <Field
+                name="guardian"
+                type="text"
+                placeholder="KT1..."
+                component={CustomFormikTextField}
+                onClick={() => setFieldTouched("guardian")}
+                inputProps={{
+                  maxLength: 36
+                }}
+                InputProps={{
+                  endAdornment: (
+                    <InputAdornment position="start">
+                      <Tooltip
+                        placement="bottom"
+                        title="A contract, such as a multisig or another DAO, that can drop any proposal. A wallet address cannot drop proposals, so it is not accepted."
+                      >
+                        <InfoIconInput color="secondary" />
+                      </Tooltip>
+                    </InputAdornment>
+                  )
+                }}
+              ></Field>
+            </CustomInputContainer>
+          </Grid>
+        )}
         <Grid item xs={12}>
-          <CustomInputContainer>
-            <Field
-              name="guardian"
-              type="text"
-              placeholder="tz1PXn...."
-              component={CustomFormikTextField}
-              onClick={() => setFieldTouched("guardian")}
-              inputProps={{
-                maxLength: 36
-              }}
-              InputProps={{
-                endAdornment: (
-                  <InputAdornment position="start">
-                    <Tooltip
-                      placement="bottom"
-                      title="Address that can drop/cancel any proposals, Should be a contract like multisig or another DAO"
-                    >
-                      <InfoIconInput color="secondary" />
-                    </Tooltip>
-                  </InputAdornment>
-                )
-              }}
-            ></Field>
-          </CustomInputContainer>
+          <FormControlLabel
+            control={
+              <Checkbox
+                color="secondary"
+                checked={isNoGuardian(values.guardian)}
+                onChange={event => {
+                  setFieldTouched("guardian")
+                  setFieldValue("guardian", event.target.checked ? NO_GUARDIAN_ADDRESS : "")
+                }}
+              />
+            }
+            label={
+              <Typography variant="body2" color="textSecondary">
+                No veto: nobody can drop a proposal except its proposer, or anyone once it has expired
+              </Typography>
+            }
+          />
           {errors.guardian && touched.guardian ? <ErrorText>{errors.guardian}</ErrorText> : null}
         </Grid>
       </SecondContainer>
@@ -208,9 +241,6 @@ const DaoSettingsForm = withRouter(({ submitForm, values, setFieldValue, errors,
   )
 })
 
-const isInvalidKtOrTzAddress = (address: string) =>
-  validateContractAddress(address) !== 3 && validateAddress(address) !== 3
-
 const validateForm = (values: OrgSettings) => {
   const errors: FormikErrors<OrgSettings> = {}
 
@@ -226,12 +256,9 @@ const validateForm = (values: OrgSettings) => {
     errors.description = "Required"
   }
 
-  if (!values.guardian) {
-    errors.guardian = "Required"
-  }
-
-  if (values.guardian && isInvalidKtOrTzAddress(values.guardian)) {
-    errors.guardian = "Invalid address"
+  const guardianError = guardianAddressError(values.guardian)
+  if (guardianError) {
+    errors.guardian = guardianError
   }
 
   if (!values.governanceToken.address) {
