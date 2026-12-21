@@ -7,7 +7,6 @@ import { ProposalStatus } from "services/services/dao/mappers/proposal/types"
 import { useDAOID } from "../pages/DAO/router"
 import { usePolls } from "modules/lite/explorer/hooks/usePolls"
 import dayjs from "dayjs"
-import { useDAOHoldings } from "services/contracts/baseDAO/hooks/useDAOHoldings"
 import { useTimeLeftInCycle } from "../hooks/useTimeLeftInCycle"
 import { useIsProposalButtonDisabled } from "services/contracts/baseDAO/hooks/useCycleInfo"
 import numbro from "numbro"
@@ -17,41 +16,29 @@ const Item = styled(Paper)(({ theme }) => ({
   backgroundColor: "#24282d",
   borderRadius: 8,
   color: theme.palette.text.primary,
-  height: 84,
   display: "flex",
-  padding: "33px 40px 30px 40px",
+  padding: "20px 24px",
+  height: "100%",
+  boxSizing: "border-box",
   flexDirection: "column",
-  gap: 8
+  gap: 6
 }))
 
-const ItemContent = styled(Grid)({
-  gap: 8
+const ItemTitle = styled(Typography)({
+  fontSize: 14,
+  fontWeight: 500
 })
-
-const ItemTitle = styled(Typography)(({ theme }) => ({
-  fontSize: 18,
-  fontWeight: 500,
-  [theme.breakpoints.down("xl")]: {
-    fontSize: 15
-  }
-}))
 
 const ItemValue = styled(Typography)(({ theme }) => ({
-  fontSize: 32,
+  fontSize: 24,
   fontWeight: 300,
-  overflowX: "scroll",
+  overflowX: "auto",
+  whiteSpace: "nowrap",
   cursor: "default",
-  [theme.breakpoints.down("lg")]: {
-    fontSize: 28
+  [theme.breakpoints.down("sm")]: {
+    fontSize: 20
   }
 }))
-
-const Percentage = styled(Typography)({
-  fontSize: 18,
-  fontWeight: 300,
-  marginTop: 20,
-  paddingLeft: 18
-})
 
 const formatConfig = {
   average: true,
@@ -67,7 +54,6 @@ const DAOStatsRowTezos = () => {
   const { data: activeProposals } = useProposals(daoId, ProposalStatus.ACTIVE)
   const { data: polls } = usePolls(data?.liteDAOData?._id)
   const activeLiteProposals = polls?.filter(p => Number(p.endTime) > dayjs().valueOf())
-  const { tokenHoldings } = useDAOHoldings(daoId)
   const { data: executableProposals } = useProposals(daoId, ProposalStatus.EXECUTABLE)
   const { hours, minutes, days } = useTimeLeftInCycle()
   const shouldDisable = useIsProposalButtonDisabled(daoId)
@@ -91,126 +77,50 @@ const DAOStatsRowTezos = () => {
 
   const totalTokens = amountLocked.plus(amountNotLocked)
 
-  const amountLockedPercentage = totalTokens ? amountLocked.div(totalTokens).multipliedBy(100) : new BigNumber(0)
-
   const totalTokensWithoutDecimals = totalTokens.dividedBy(tokenScaleFactor)
-  const amountLockedWithoutDecimals = amountLocked.dividedBy(tokenScaleFactor)
 
-  return (
-    <Box sx={{ flexGrow: 1, width: "inherit" }}>
-      <Grid container spacing={4}>
-        <Grid item xs={12} sm={6} md={4}>
-          <Item>
-            <ItemContent item container direction="row" alignItems="center">
-              <ItemTitle color="textPrimary">Total {symbol}</ItemTitle>
-            </ItemContent>
-            <Grid item>
-              <ItemValue color="textPrimary">{numbro(totalTokensWithoutDecimals).format(formatConfig)}</ItemValue>
-            </Grid>
-          </Item>
-        </Grid>
-        <Grid item xs={12} sm={6} md={4}>
-          <Item>
-            <ItemContent item container direction="row" alignItems="center">
-              <ItemTitle color="textPrimary">{symbol} Locked</ItemTitle>
-            </ItemContent>
-            <Grid item container direction="row">
-              <ItemValue color="textPrimary">{numbro(amountLocked).format(formatConfig)}</ItemValue>
-            </Grid>
-          </Item>
-        </Grid>
-        <Grid item xs={12} sm={6} md={4}>
-          <Item>
-            <ItemContent item container direction="row" alignItems="center">
-              <ItemTitle color="textPrimary">Voting Addresses</ItemTitle>
-            </ItemContent>
-            <Grid item>
-              <ItemValue color="textPrimary">{data?.data.ledger.length || "-"}</ItemValue>
-            </Grid>
-          </Item>
-        </Grid>
-        <Grid item xs={12} sm={6} md={4}>
-          <Item>
-            <ItemContent item container direction="row" alignItems="center">
-              <ItemTitle color="textPrimary">Cycle Status</ItemTitle>
-            </ItemContent>
-            <Grid item>
-              <ItemValue color="textPrimary">{shouldDisable ? "Voting" : "Creating"}</ItemValue>
-            </Grid>
-          </Item>
-        </Grid>
-        <Grid item xs={12} sm={6} md={4}>
-          <Item>
-            <ItemContent item container direction="row" alignItems="center">
-              <ItemTitle color="textPrimary">Current Cycle</ItemTitle>
-            </ItemContent>
-            <Grid item>
-              <ItemValue color="textPrimary">{cycleInfo?.currentCycle}</ItemValue>
-            </Grid>
-          </Item>
-        </Grid>
-        <Grid item xs={12} sm={6} md={4}>
-          <Item>
-            <ItemContent item container direction="row" alignItems="center">
-              <ItemTitle color="textPrimary">Time Left in Cycle</ItemTitle>
-            </ItemContent>
-            <Grid item>
-              <ItemValue color="textPrimary">
-                {" "}
-                {days}d {hours}h {minutes}m{" "}
-              </ItemValue>
-            </Grid>
-          </Item>
-        </Grid>
-        <Grid item xs={12} sm={6} md={4}>
-          <Item>
-            <ItemContent item container direction="row" alignItems="center">
-              <ItemTitle color="textPrimary">Total Tokens</ItemTitle>
-            </ItemContent>
-            <Grid item>
-              <ItemValue color="textPrimary">{tokenHoldings.length || "-"}</ItemValue>
-            </Grid>
-          </Item>
-        </Grid>
-        <Grid item xs={12} sm={6} md={4}>
-          <Item>
-            <ItemContent item container direction="row" alignItems="center">
-              <ItemTitle color="textPrimary">Active Proposals</ItemTitle>
-            </ItemContent>
-            <Grid item>
-              <ItemValue color="textPrimary">
-                {" "}
-                {activeLiteProposals
-                  ? Number(activeProposals?.length) + Number(activeLiteProposals?.length)
-                  : Number(activeProposals?.length)}
-              </ItemValue>
-            </Grid>
-          </Item>
-        </Grid>
-        <Grid item xs={12} sm={6} md={4}>
-          <Item>
-            <ItemContent item container direction="row" alignItems="center">
-              <ItemTitle color="textPrimary">Executable Proposals</ItemTitle>
-            </ItemContent>
-            <Grid item>
-              <ItemValue color="textPrimary">{executableProposals?.length}</ItemValue>
-            </Grid>
-          </Item>
-        </Grid>
-      </Grid>
-    </Box>
-  )
+  const activeCount = activeLiteProposals
+    ? Number(activeProposals?.length) + Number(activeLiteProposals?.length)
+    : Number(activeProposals?.length)
+
+  const statItems: IStatItem[] = [
+    { title: `Total ${symbol}`, value: numbro(totalTokensWithoutDecimals).format(formatConfig) },
+    { title: `${symbol} Locked`, value: numbro(amountLocked).format(formatConfig) },
+    { title: "Voting Addresses", value: data?.data.ledger.length || "-" },
+    { title: "Active Proposals", value: activeCount },
+    { title: "Current Cycle", value: cycleInfo?.currentCycle ?? "-" },
+    { title: "Cycle Status", value: shouldDisable ? "Voting" : "Creating" },
+    { title: "Time Left in Cycle", value: `${days}d ${hours}h ${minutes}m` },
+    { title: "Executable Proposals", value: executableProposals?.length ?? "-" }
+  ]
+
+  return <StatGrid items={statItems} columns={4} />
 }
+
+interface IStatItem {
+  title: string
+  value: number | string
+}
+
+const StatGrid: React.FC<{ items: IStatItem[]; columns: 3 | 4 }> = ({ items, columns }) => (
+  <Box sx={{ flexGrow: 1, width: "inherit" }}>
+    <Grid container spacing={2}>
+      {items.map(item => (
+        <Grid item xs={6} md={12 / columns} key={item.title}>
+          <Item>
+            <ItemTitle color="textPrimary">{item.title}</ItemTitle>
+            <ItemValue color="textPrimary">{item.value}</ItemValue>
+          </Item>
+        </Grid>
+      ))}
+    </Grid>
+  </Box>
+)
 
 interface IEvmDaoStats {
   members: number
   active_proposals: number
   awaiting_executions?: number
-}
-
-interface IEvmStatItem {
-  title: string
-  value: number | string
 }
 
 export const DAOStatsRowEtherlink = () => {
@@ -219,7 +129,7 @@ export const DAOStatsRowEtherlink = () => {
   const { daoSelected } = useContext(EtherlinkContext)
   const daoStats = data?.data?.etherlink?.stats as IEvmDaoStats | undefined
 
-  const statItems: IEvmStatItem[] = [
+  const statItems: IStatItem[] = [
     {
       title: "Members",
       value: daoSelected?.members.length ?? 0
@@ -234,24 +144,7 @@ export const DAOStatsRowEtherlink = () => {
     }
   ]
 
-  return (
-    <Box sx={{ flexGrow: 1, width: "inherit" }}>
-      <Grid container spacing={4}>
-        {statItems.map((item, index) => (
-          <Grid item xs={12} sm={6} md={4} key={index}>
-            <Item>
-              <ItemContent item container direction="row" alignItems="center">
-                <ItemTitle color="textPrimary">{item.title} </ItemTitle>
-              </ItemContent>
-              <Grid item>
-                <ItemValue color="textPrimary">{item.value}</ItemValue>
-              </Grid>
-            </Item>
-          </Grid>
-        ))}
-      </Grid>
-    </Box>
-  )
+  return <StatGrid items={statItems} columns={3} />
 }
 
 export const DAOStatsRow: React.FC = () => {
