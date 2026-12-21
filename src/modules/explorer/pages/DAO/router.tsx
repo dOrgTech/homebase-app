@@ -14,7 +14,6 @@ import { Config } from "../Config"
 import { ProposalDetails } from "../ProposalDetails"
 import { Proposals } from "../Proposals"
 import { Registry } from "../Registry"
-import { Guardian } from "../Guardian"
 import { Settings } from "../Settings"
 import { Members } from "../Members"
 
@@ -122,9 +121,8 @@ export const DAORouter = (): JSX.Element => {
           <DAORoute path={`${match.url}/registry`}>
             <Registry />
           </DAORoute>
-          <DAORoute path={`${match.url}/guardian`}>
-            <Guardian />
-          </DAORoute>
+          {/* The guardian lives in a tab of the settings page; keep old links working. */}
+          <Redirect from={`${match.url}/guardian`} to={`${match.url}/settings/guardian`} />
           <DAORoute path={`${match.url}/user`}>
             <User />
           </DAORoute>

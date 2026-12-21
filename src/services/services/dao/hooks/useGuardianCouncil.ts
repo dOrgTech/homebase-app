@@ -11,16 +11,20 @@ import { LambdaProposal, Proposal } from "services/services/dao/mappers/proposal
 import { COUNCIL_SEAT_UNITS, VETO_HANDLER } from "services/contracts/baseDAO/guardianCouncil"
 
 // The guardian of a DAO is a council when it is itself an indexed DAO.
-export const useCouncilAddress = (daoId: string) => {
+// `checked` turns true once that is known, so callers can tell "no council" from "still looking".
+export const useCouncilLookup = (daoId: string) => {
   const { data: dao } = useDAO(daoId)
   const guardian = dao?.data.guardian
-  const { data } = useQuery({
+  const isContract = !!guardian && guardian.startsWith("KT1")
+  const { data, isSuccess } = useQuery({
     queryKey: ["councilOf", daoId, guardian],
     queryFn: async () => ((await getDAO(guardian as string)).daos.length > 0 ? (guardian as string) : null),
-    enabled: !!guardian && guardian.startsWith("KT1")
+    enabled: isContract
   })
-  return data ?? undefined
+  return { councilId: data ?? undefined, checked: !!dao && (!isContract || isSuccess) }
 }
+
+export const useCouncilAddress = (daoId: string) => useCouncilLookup(daoId).councilId
 
 export interface CouncilMember {
   address: string

@@ -1,11 +1,12 @@
 import React, { useMemo, useState } from "react"
-import { Button, Grid, Theme, Typography, useMediaQuery, useTheme } from "@mui/material"
+import { Grid, Typography, useMediaQuery, useTheme } from "@mui/material"
 import { useDAOID } from "../DAO/router"
 import { BalancesTable } from "./components/BalancesTable"
 import { TransfersTable } from "./components/TransfersTable"
 import { TransferWithBN, useTransfers } from "../../../../services/contracts/baseDAO/hooks/useTransfers"
 import { styled } from "@mui/material"
 import { TabPanel } from "modules/explorer/components/TabPanel"
+import { SwitchTab } from "modules/explorer/components/SwitchTab"
 import { NFTs } from "../NFTs"
 import TollIcon from "@mui/icons-material/Toll"
 import PaletteIcon from "@mui/icons-material/Palette"
@@ -51,29 +52,6 @@ export interface TokensFilters {
   balanceMin: string | undefined
   balanceMax: string | undefined
 }
-
-const StyledTab = styled(({ isSelected, ...other }: any) => <Button {...other} />)(
-  ({ theme, isSelected }: { theme: Theme; isSelected: boolean }) => ({
-    "fontSize": 18,
-    "height": 40,
-    "fontWeight": 400,
-    "paddingLeft": 20,
-    "paddingRight": 20,
-    "paddingTop": 0,
-    "paddingBottom": 0,
-    "borderRadius": 8,
-    "backgroundColor": isSelected ? "#2B3036" : "inherit",
-    "color": isSelected ? theme.palette.secondary.main : "#fff",
-    "&:hover": {
-      backgroundColor: isSelected ? "#24282D" : theme.palette.secondary.dark,
-      borderRadius: 8,
-      borderTopLeftRadius: "8px !important",
-      borderTopRightRadius: "8px !important",
-      borderBottomLeftRadius: "8px !important",
-      borderBottomRightRadius: "8px !important"
-    }
-  })
-)
 
 export const Treasury: React.FC = () => {
   const theme = useTheme()
@@ -152,7 +130,7 @@ export const Treasury: React.FC = () => {
             <Grid item>
               <TabsContainer container>
                 <Grid item>
-                  <StyledTab
+                  <SwitchTab
                     startIcon={
                       <TollIcon style={{ color: "inherit" }} color={selectedTab === 0 ? "secondary" : "inherit"} />
                     }
@@ -162,10 +140,10 @@ export const Treasury: React.FC = () => {
                     isSelected={selectedTab === 0}
                   >
                     Tokens
-                  </StyledTab>
+                  </SwitchTab>
                 </Grid>
                 <Grid item>
-                  <StyledTab
+                  <SwitchTab
                     startIcon={
                       <PaletteIcon style={{ color: "inherit" }} color={selectedTab === 1 ? "secondary" : "inherit"} />
                     }
@@ -175,10 +153,10 @@ export const Treasury: React.FC = () => {
                     isSelected={selectedTab === 1}
                   >
                     NFTs
-                  </StyledTab>
+                  </SwitchTab>
                 </Grid>
                 <Grid item>
-                  <StyledTab
+                  <SwitchTab
                     startIcon={
                       <ReceiptIcon style={{ color: "inherit" }} color={selectedTab === 2 ? "secondary" : "inherit"} />
                     }
@@ -188,7 +166,7 @@ export const Treasury: React.FC = () => {
                     isSelected={selectedTab === 2}
                   >
                     Transactions
-                  </StyledTab>
+                  </SwitchTab>
                 </Grid>
               </TabsContainer>
             </Grid>

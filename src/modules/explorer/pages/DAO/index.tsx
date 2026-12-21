@@ -50,13 +50,20 @@ const TitleText = styled(Typography)(({ theme }) => ({
   }
 }))
 
-const SettingsLink = styled(RouterLink)({
-  "display": "flex",
+// Settings and Guardian sit behind one icon button next to the DAO name.
+const SettingsButton = styled(RouterLink)({
+  "display": "inline-flex",
   "alignItems": "center",
-  "gap": 8,
-  "textDecoration": "none",
-  "& h6": {
-    fontWeight: 300
+  "justifyContent": "center",
+  "flexShrink": 0,
+  "width": 40,
+  "height": 40,
+  "boxSizing": "border-box",
+  "border": "1px solid #fff",
+  "borderRadius": 8,
+  "transition": "background-color .15s ease-out",
+  "&:hover": {
+    backgroundColor: "rgba(255, 255, 255, 0.08)"
   }
 })
 
@@ -100,18 +107,15 @@ export const DAOOverview: React.FC = () => {
       <HeroContainer item>
         <Grid container direction="column" style={{ gap: isExtraSmall ? 40 : 20 }}>
           <Grid item>
-            <Grid container justifyContent="space-between" alignItems="center" style={isExtraSmall ? { gap: 20 } : {}}>
-              <Grid item xs={8}>
-                <TitleText color="textPrimary">{name}</TitleText>
-              </Grid>
-              <Grid item>
-                <SettingsLink to={`/explorer/dao/${daoId}/settings`}>
-                  <SettingsIcon style={{ fontSize: 18, color: theme.palette.secondary.main }} color="secondary" />
-                  <Typography variant="body2" color="secondary">
-                    Settings
-                  </Typography>
-                </SettingsLink>
-              </Grid>
+            <Grid container alignItems="center" wrap="nowrap" style={{ gap: 16 }}>
+              <TitleText color="textPrimary">{name}</TitleText>
+              <SettingsButton
+                to={`/explorer/dao/${daoId}/settings`}
+                aria-label="Settings and guardian"
+                title="Settings and guardian"
+              >
+                <SettingsIcon style={{ fontSize: 24, color: theme.palette.secondary.main }} />
+              </SettingsButton>
             </Grid>
           </Grid>
           <Grid item>
