@@ -16,6 +16,7 @@ import { Schema } from "@taquito/michelson-encoder"
 import configuration_type_michelson from "./lambdaDAO/michelson/supported_lambda_types/configuration_proposal_type.json"
 import proposelambda from "./lambdaDAO/michelson/proposelambda"
 import { getNetworkHead } from "services/bakingBad/stats"
+import { BURN_ADDRESS } from "./addresses"
 
 interface DeployParams {
   params: MigrationParams
@@ -119,10 +120,18 @@ export abstract class BaseDAO {
     }
   }
 
-  public static transfer_ownership = async (newOwner: string, address: string, tezos: TezosToolkit) => {
+  // transfer_ownership(DAO itself) makes the DAO admin at once but leaves pending_owner as it was,
+  // which is the creator after origination, and the pending owner can take admin back at any time
+  // with accept_ownership. Pointing pending_owner at the burn address first, in the same batch,
+  // leaves nobody able to accept.
+  public static transferOwnershipToItself = async (address: string, tezos: TezosToolkit) => {
     const contract = await getContract(tezos, address)
 
-    return await contract.methodsObject.transfer_ownership(newOwner).send()
+    return await tezos.wallet
+      .batch()
+      .withContractCall(contract.methodsObject.transfer_ownership(BURN_ADDRESS))
+      .withContractCall(contract.methodsObject.transfer_ownership(address))
+      .send()
   }
 
   protected constructor(public data: BaseDAOData) {}

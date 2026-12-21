@@ -149,7 +149,7 @@ export const useOriginate = (template: DAOTemplate) => {
       setActiveState(2)
       setStates(updatedStates)
 
-      const tx = await BaseDAO.transfer_ownership(contract.address, contract.address, tezos)
+      const tx = await BaseDAO.transferOwnershipToItself(contract.address, tezos)
 
       if (!tx) {
         throw new Error(`Error transferring ownership of ${template}DAO to itself`)

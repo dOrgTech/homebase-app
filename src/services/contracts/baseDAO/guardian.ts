@@ -1,9 +1,10 @@
 import { validateContractAddress } from "@taquito/utils"
+import { BURN_ADDRESS } from "./addresses"
 
 // The contract only lets the guardian drop a proposal when the guardian is a contract
 // (SENDER must differ from SOURCE), so a wallet guardian can never drop anything.
-// A DAO that wants no veto gets this unspendable address as guardian.
-export const NO_GUARDIAN_ADDRESS = "tz1burnburnburnburnburnburnburjAYjjX"
+// A DAO that wants no veto gets the burn address as guardian.
+export const NO_GUARDIAN_ADDRESS = BURN_ADDRESS
 
 export const isNoGuardian = (address?: string) => address === NO_GUARDIAN_ADDRESS
 
