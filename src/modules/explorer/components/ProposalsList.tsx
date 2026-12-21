@@ -1,6 +1,7 @@
 /* eslint-disable react-hooks/exhaustive-deps */
 import React, { useCallback, useEffect, useMemo, useState } from "react"
 import { CircularProgress, Collapse, Grid, Typography, styled } from "@mui/material"
+import { EmptyState } from "modules/explorer/components/EmptyState"
 import { ProposalItem } from "modules/explorer/pages/User"
 import { Link } from "react-router-dom"
 import { Proposal } from "services/services/dao/mappers/proposal/types"
@@ -204,7 +205,9 @@ export const ProposalsList: React.FC<Props> = ({
                 )}
               </Grid>
             ) : (
-              <Typography color="textPrimary">No proposals found</Typography>
+              <EmptyState
+                message={listOfProposals.length > 0 ? "No proposals match these filters…" : "No proposals here yet…"}
+              />
             )}
           </Grid>
           {showFullList ? (

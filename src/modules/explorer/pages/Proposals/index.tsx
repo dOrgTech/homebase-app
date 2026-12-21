@@ -70,11 +70,6 @@ const TabsBox = styled(Grid)(({ theme }) => ({
   }
 }))
 
-const ProposalsFooter = styled(Grid)({
-  padding: "16px 46px",
-  minHeight: 34
-})
-
 const NotContainedButton = styled(Button)({
   fontSize: "18px"
 })
@@ -239,15 +234,6 @@ const TezosProposals = () => {
                   filters={filters}
                 />
               )}
-              {!(proposals && proposals.length > 0) ? (
-                <ProposalsFooter item container direction="column" justifyContent="center">
-                  <Grid item>
-                    <Typography color="textPrimary" align="center">
-                      No items
-                    </Typography>
-                  </Grid>
-                </ProposalsFooter>
-              ) : null}
             </Grid>
           </TabPanel>
 
@@ -263,15 +249,6 @@ const TezosProposals = () => {
                   daoId={daoId}
                 />
               )}
-              {!(polls && polls.length > 0) ? (
-                <ProposalsFooter item container direction="column" justifyContent="center">
-                  <Grid item>
-                    <Typography color="textPrimary" align="center">
-                      No items
-                    </Typography>
-                  </Grid>
-                </ProposalsFooter>
-              ) : null}
             </Grid>
           </TabPanel>
         </TabsBox>
