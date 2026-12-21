@@ -14,7 +14,8 @@ import { Config } from "../Config"
 import { ProposalDetails } from "../ProposalDetails"
 import { Proposals } from "../Proposals"
 import { Registry } from "../Registry"
-import { Treasury } from "../Treasury"
+import { Settings } from "../Settings"
+import { Members } from "../Members"
 
 const PageLayout = styled("div")(({ theme }) => ({
   background: theme.palette.primary.dark,
@@ -115,14 +116,21 @@ export const DAORouter = (): JSX.Element => {
           <DAORoute path={`${match.url}/proposals`}>
             <Proposals />
           </DAORoute>
-          <DAORoute path={`${match.url}/treasury`}>
-            <Treasury />
-          </DAORoute>
+          {/* The treasury lives on the Home tab now; keep old links working. */}
+          <Redirect from={`${match.url}/treasury`} to={`${match.url}/overview`} />
           <DAORoute path={`${match.url}/registry`}>
             <Registry />
           </DAORoute>
+          {/* The guardian lives in a tab of the settings page; keep old links working. */}
+          <Redirect from={`${match.url}/guardian`} to={`${match.url}/settings/guardian`} />
           <DAORoute path={`${match.url}/user`}>
             <User />
+          </DAORoute>
+          <DAORoute path={`${match.url}/members`}>
+            <Members />
+          </DAORoute>
+          <DAORoute path={`${match.url}/settings`}>
+            <Settings />
           </DAORoute>
           <DAORoute path={`${match.url}/config`}>
             <Config />

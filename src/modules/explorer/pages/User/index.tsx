@@ -65,11 +65,6 @@ const CreatedText = styled(Typography)({
   color: "#bfc5ca"
 })
 
-const TitleText = styled(Typography)({
-  fontWeight: 600,
-  fontSize: 32
-})
-
 export const ProposalItem: React.FC<{
   proposal: Proposal | any
   status: ProposalStatus
@@ -114,6 +109,7 @@ export const User: React.FC = () => {
 
   const theme = useTheme()
   const isMobileSmall = useMediaQuery(theme.breakpoints.down("lg"))
+  const isPhone = useMediaQuery(theme.breakpoints.down("sm"))
 
   const history = useHistory()
   const { data: executedProposals } = useProposals(daoId, ProposalStatus.EXECUTED)
@@ -185,13 +181,10 @@ export const User: React.FC = () => {
 
   return (
     <MainContainer>
-      <Grid container direction="column" style={{ gap: 40 }} wrap={"nowrap"}>
+      <Grid container direction="column" style={{ gap: 56 }} wrap={"nowrap"}>
         {!showActivity ? (
           <>
-            <BalancesHeader item style={{ gap: 16 }}>
-              <Grid container direction="row">
-                <TitleText color="textPrimary">My Address</TitleText>
-              </Grid>
+            <BalancesHeader item style={{ minHeight: "auto", alignItems: "center" }}>
               <Grid
                 container
                 alignItems="center"
@@ -205,7 +198,7 @@ export const User: React.FC = () => {
                     </Grid>
                     <Grid item>
                       <UsernameText color="textPrimary">
-                        <UserProfileName address={account} />
+                        <UserProfileName address={account} short={isPhone} />
                       </UsernameText>
                     </Grid>
                     <Grid item>

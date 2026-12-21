@@ -7,3 +7,5 @@ export const networkNameMap: Record<Network, string> = Object.keys(rpcNodes).red
   },
   {} as Record<Network, string>
 )
+
+export const tzktApiUrl = (network: Network) => `https://api.${networkNameMap[network]}.tzkt.io`

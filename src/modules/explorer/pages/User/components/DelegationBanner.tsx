@@ -1,3 +1,4 @@
+import { SectionHeader } from "modules/explorer/components/SectionHeader"
 /* eslint-disable react-hooks/exhaustive-deps */
 import React, { useEffect, useState } from "react"
 import { CircularProgress, Grid, Theme, Typography, styled } from "@mui/material"
@@ -22,8 +23,7 @@ const DelegationBox = styled(Grid)(({ theme }: { theme: Theme }) => ({
   minHeight: "178px",
   boxSizing: "border-box",
   borderRadius: 8,
-  boxShadow: "none",
-  gap: 32
+  boxShadow: "none"
 }))
 
 const Subtitle = styled(Typography)({
@@ -114,12 +114,10 @@ export const Delegation: React.FC<{ daoId: string }> = ({ daoId }) => {
 
   return (
     <DelegationBox container direction="row">
-      <Grid container style={{ gap: 12 }} direction="column">
-        <Typography variant="h4" color="textPrimary">
-          Off-chain Delegation
-        </Typography>
-        <Subtitle>These settings only affect your participation in off-chain polls</Subtitle>
-      </Grid>
+      <SectionHeader
+        title="Off-chain Delegation"
+        subtitle="These settings only affect your participation in off-chain polls."
+      />
       <Grid container direction="row" justifyContent="space-between">
         {dao && voteWeight && (
           <OffChainBox

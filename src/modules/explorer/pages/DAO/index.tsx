@@ -1,5 +1,5 @@
-import React, { useMemo, useState } from "react"
-import BigNumber from "bignumber.js"
+import React from "react"
+import { Link as RouterLink } from "react-router-dom"
 import { Grid, styled, Typography, useTheme, useMediaQuery, Avatar } from "@mui/material"
 
 import { useDAO } from "services/services/dao/hooks/useDAO"
@@ -7,15 +7,12 @@ import { useDAOID } from "./router"
 
 import { ContentContainer } from "../../components/ContentContainer"
 import { DAOStatsRow } from "../../components/DAOStatsRow"
-import { UsersTable } from "../../components/UsersTable"
 import { DAOEmailAlerts } from "../../components/DAOEmailAlerts"
+import { Treasury } from "../Treasury"
 import { PendingVotesBanner } from "../../components/PendingVotesBanner"
 import { useAlertsOutcomeToast } from "modules/explorer/hooks/useAlertsOutcomeToast"
 
-import { SmallButton } from "../../../common/SmallButton"
-import { DaoSettingModal } from "./components/Settings"
 import SettingsIcon from "@mui/icons-material/Settings"
-import { SettingsDialog } from "./components/SettingsDialog"
 import { IconButton } from "@mui/material"
 import { FileCopyOutlined } from "@mui/icons-material"
 
@@ -53,12 +50,20 @@ const TitleText = styled(Typography)(({ theme }) => ({
   }
 }))
 
-const ViewSettings = styled(Grid)({
-  "fontWeight": 300,
-  "gap": 8,
-  "cursor": "pointer",
-  "& h6": {
-    fontWeight: 300
+// Settings and Guardian sit behind one icon button next to the DAO name.
+const SettingsButton = styled(RouterLink)({
+  "display": "inline-flex",
+  "alignItems": "center",
+  "justifyContent": "center",
+  "flexShrink": 0,
+  "width": 40,
+  "height": 40,
+  "boxSizing": "border-box",
+  "border": "1px solid #fff",
+  "borderRadius": 8,
+  "transition": "background-color .15s ease-out",
+  "&:hover": {
+    backgroundColor: "rgba(255, 255, 255, 0.08)"
   }
 })
 
@@ -86,47 +91,15 @@ const SubtitleText = styled(Typography)(({ theme }) => ({
 
 export const DAOOverview: React.FC = () => {
   const daoId = useDAOID()
-  const { data, cycleInfo, ledger } = useDAO(daoId)
+  const { data } = useDAO(daoId)
   console.log("dataDAO", data)
   const theme = useTheme()
   const isExtraSmall = useMediaQuery(theme.breakpoints.down("md"))
-  const symbol = data?.data?.token?.symbol?.toUpperCase() || "Unknown"
 
   const name = data?.data?.name
   const description = data?.data?.description
 
-  const [openDialog, setOpenDialog] = useState(false)
-  const [openChangeDialog, setChangeOpenDialog] = useState(false)
-
   useAlertsOutcomeToast()
-
-  const handleCloseModal = () => {
-    setOpenDialog(false)
-  }
-
-  const handleCloseChangeModal = () => {
-    setChangeOpenDialog(false)
-  }
-
-  const usersTableData = useMemo(() => {
-    if (data?.data?.meta?.users) {
-      return data.data.meta.users
-    }
-
-    if (!ledger || !cycleInfo || !data) {
-      return []
-    }
-
-    return ledger
-      .sort((a, b) => b.available_balance.minus(a.available_balance).toNumber())
-      .map(p => ({
-        address: p.holder.address,
-        totalStaked: new BigNumber(p.total_balance).dp(10, 1).toString(),
-        availableStaked: new BigNumber(p.available_balance).dp(10, 1).toString(),
-        votes: p.holder.votes_cast.toString(),
-        proposalsVoted: p.holder.proposals_voted.toString()
-      }))
-  }, [cycleInfo, data, ledger])
 
   return (
     <Grid container direction="column" style={{ gap: isExtraSmall ? 25 : 32 }}>
@@ -134,25 +107,15 @@ export const DAOOverview: React.FC = () => {
       <HeroContainer item>
         <Grid container direction="column" style={{ gap: isExtraSmall ? 40 : 20 }}>
           <Grid item>
-            <Grid container justifyContent="space-between" alignItems="center" style={isExtraSmall ? { gap: 20 } : {}}>
-              <Grid item xs={8}>
-                <TitleText color="textPrimary">{name}</TitleText>
-              </Grid>
-              <Grid item>
-                <ViewSettings container direction="row" alignItems="center" onClick={() => setOpenDialog(true)}>
-                  <SettingsIcon style={{ fontSize: 18, color: theme.palette.secondary.main }} color="secondary" />
-                  <Typography variant="body2" color="secondary">
-                    View Settings
-                  </Typography>
-                </ViewSettings>
-                <DaoSettingModal open={openDialog} handleClose={handleCloseModal} />
-              </Grid>
-              <Grid item>
-                <SmallButton onClick={() => setChangeOpenDialog(true)}>
-                  <Typography color="primary">Change Settings</Typography>
-                </SmallButton>
-                <SettingsDialog open={openChangeDialog} handleClose={handleCloseChangeModal} />
-              </Grid>
+            <Grid container alignItems="center" wrap="nowrap" style={{ gap: 16 }}>
+              <TitleText color="textPrimary">{name}</TitleText>
+              <SettingsButton
+                to={`/explorer/dao/${daoId}/settings`}
+                aria-label="Settings and guardian"
+                title="Settings and guardian"
+              >
+                <SettingsIcon style={{ fontSize: 24, color: theme.palette.secondary.main }} />
+              </SettingsButton>
             </Grid>
           </Grid>
           <Grid item>
@@ -233,13 +196,11 @@ export const DAOOverview: React.FC = () => {
       </HeroContainer>
       <DAOStatsRow />
 
+      {data?.data.network?.startsWith("etherlink") ? null : <Treasury />}
+
       {data?.data.address && !data?.data.network?.startsWith("etherlink") ? (
         <DAOEmailAlerts daoAddress={data.data.address} daoName={data.data.name} />
       ) : null}
-
-      <Grid item style={{ width: "inherit" }}>
-        <UsersTable data={usersTableData} symbol={symbol || ""} />
-      </Grid>
     </Grid>
   )
 }

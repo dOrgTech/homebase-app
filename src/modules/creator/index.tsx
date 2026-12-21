@@ -4,7 +4,7 @@ import ProgressBar from "react-customizable-progressbar"
 import { useHistory } from "react-router"
 
 import { CreatorContext, StepInfo } from "modules/creator/state"
-import { StepRouter, STEPS, urlToStepMap, useStepNumber } from "modules/creator/steps"
+import { StepRouter, useStepNumber, useSteps } from "modules/creator/steps"
 import { NavigationBar } from "modules/creator/components/NavigationBar"
 import { Navbar } from "modules/common/Toolbar"
 import AnalyticsService from "services/services/analytics"
@@ -24,6 +24,8 @@ export const DAOCreate: React.FC = () => {
 
   const { back, next } = creator.state
   const step = useStepNumber()
+  const steps = useSteps()
+  const progress = Math.floor((step / steps.length) * 100)
   const history = useHistory()
   const theme = useTheme()
   const isMobile = useMediaQuery(theme.breakpoints.down("lg"))
@@ -41,7 +43,7 @@ export const DAOCreate: React.FC = () => {
           <ProgressContainer item xs={3} container direction="column">
             <Grid item container direction="column" alignItems="center" xs>
               <ProgressBar
-                progress={Math.floor((step / (Object.keys(urlToStepMap).length - 1)) * 100)}
+                progress={progress}
                 radius={62}
                 strokeWidth={8}
                 strokeColor={theme.palette.secondary.main}
@@ -49,7 +51,7 @@ export const DAOCreate: React.FC = () => {
                 trackStrokeColor={"rgba(255, 255, 255, 0.2)"}
               >
                 <Box className="indicator">
-                  <IndicatorValue>{Math.floor((step / (Object.keys(urlToStepMap).length - 1)) * 100)}%</IndicatorValue>
+                  <IndicatorValue>{progress}%</IndicatorValue>
                 </Box>
               </ProgressBar>
               <Box>
@@ -59,7 +61,7 @@ export const DAOCreate: React.FC = () => {
                 </Link>
               </Box>
               <StyledStepper activeStep={step} orientation="vertical">
-                {STEPS.map(({ title, path }: StepInfo, index: number) => (
+                {steps.map(({ title, path }: StepInfo, index: number) => (
                   <Step key={title}>
                     <StepLabel onClick={() => (index < step ? history.push(path) : null)} icon={index + 1}>
                       {title}
@@ -79,7 +81,7 @@ export const DAOCreate: React.FC = () => {
               </StepContentContainer>
             </Grid>
           </Grid>
-          {step < STEPS.length && <NavigationBar back={back} next={next} />}
+          {step < steps.length && <NavigationBar back={back} next={next} />}
         </Grid>
       </PageContent>
     </PageContainer>

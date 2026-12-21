@@ -45,7 +45,8 @@ export const DeploymentLoader: React.FC<Props> = ({ states, activeStep, error })
   const isStarted = Number.isInteger(activeStep)
   const showActiveText = isStarted && !isFinished && activeStep === focusedState
   const showCompletedText = isStarted && focusedState < (activeStep as number)
-  const [progress, setProgress] = useState(0)
+  // Share of the steps done, so the bar is full exactly when deployment ends.
+  const progress = isFinished ? 100 : isStarted ? Math.round(((activeStep as number) / states.length) * 100) : 0
   const theme = useTheme()
 
   useEffect(() => {
@@ -57,11 +58,6 @@ export const DeploymentLoader: React.FC<Props> = ({ states, activeStep, error })
       }
     }
   }, [activeStep, isFinished, states.length])
-
-  useEffect(() => {
-    setProgress(progress + 20)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [focusedState])
 
   return (
     <StyledContainer>

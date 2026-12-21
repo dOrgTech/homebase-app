@@ -1,3 +1,4 @@
+import { COUNCIL_DESCRIPTION_PREFIX } from "services/contracts/baseDAO/guardianCouncil"
 import { trackAppError } from "services/supportNotification"
 import { client } from "../graphql"
 import { DAOListItem, DAOXTZTransferDTO, FetchedDAO, FetchedProposal, FetchedProposals } from "../types"
@@ -43,6 +44,9 @@ export const getDAOs = async (network: string) => {
   try {
     const response = await client.request<GetAllDAOsDTO>(GET_DAOS_QUERY, { network })
     daos = response?.daos || []
+    // Guardian councils are reached from the DAO they guard, not listed on their own.
+    const guardians = new Set(daos.map(d => d.guardian).filter(Boolean))
+    daos = daos.filter(d => !(guardians.has(d.address) && d.description?.startsWith(COUNCIL_DESCRIPTION_PREFIX)))
   } catch (err) {
     console.error("Failed to fetch Homebase DAOs (v1)", err)
     trackAppError()

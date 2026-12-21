@@ -1,18 +1,16 @@
 import React, { useMemo, useState } from "react"
-import { Button, Grid, Theme, Tooltip, Typography, useMediaQuery, useTheme } from "@mui/material"
+import { Grid, Typography, useMediaQuery, useTheme } from "@mui/material"
 import { useDAOID } from "../DAO/router"
 import { BalancesTable } from "./components/BalancesTable"
 import { TransfersTable } from "./components/TransfersTable"
 import { TransferWithBN, useTransfers } from "../../../../services/contracts/baseDAO/hooks/useTransfers"
-import { useIsProposalButtonDisabled } from "../../../../services/contracts/baseDAO/hooks/useCycleInfo"
 import { styled } from "@mui/material"
 import { TabPanel } from "modules/explorer/components/TabPanel"
+import { SwitchTab } from "modules/explorer/components/SwitchTab"
 import { NFTs } from "../NFTs"
 import TollIcon from "@mui/icons-material/Toll"
 import PaletteIcon from "@mui/icons-material/Palette"
 import ReceiptIcon from "@mui/icons-material/Receipt"
-import { SmallButton } from "modules/common/SmallButton"
-import { TreasuryDialog } from "./components/TreasuryDialog"
 import { SearchInput } from "../DAOList/components/Searchbar"
 import FilterAltIcon from "@mui/icons-material/FilterAlt"
 import { FilterTransactionsDialog } from "modules/explorer/components/FiltersTransactionsDialog"
@@ -55,34 +53,10 @@ export interface TokensFilters {
   balanceMax: string | undefined
 }
 
-const StyledTab = styled(({ isSelected, ...other }: any) => <Button {...other} />)(
-  ({ theme, isSelected }: { theme: Theme; isSelected: boolean }) => ({
-    "fontSize": 18,
-    "height": 40,
-    "fontWeight": 400,
-    "paddingLeft": 20,
-    "paddingRight": 20,
-    "paddingTop": 0,
-    "paddingBottom": 0,
-    "borderRadius": 8,
-    "backgroundColor": isSelected ? "#2B3036" : "inherit",
-    "color": isSelected ? theme.palette.secondary.main : "#fff",
-    "&:hover": {
-      backgroundColor: isSelected ? "#24282D" : theme.palette.secondary.dark,
-      borderRadius: 8,
-      borderTopLeftRadius: "8px !important",
-      borderTopRightRadius: "8px !important",
-      borderBottomLeftRadius: "8px !important",
-      borderBottomRightRadius: "8px !important"
-    }
-  })
-)
-
 export const Treasury: React.FC = () => {
   const theme = useTheme()
   const isMobileSmall = useMediaQuery(theme.breakpoints.down("lg"))
   const daoId = useDAOID()
-  const [openTransfer, setOpenTransfer] = useState(false)
   const [selectedTab, setSelectedTab] = React.useState(0)
   const [searchText, setSearchText] = useState("")
   const [filters, setFilters] = useState<TransactionsFilters>()
@@ -90,13 +64,8 @@ export const Treasury: React.FC = () => {
 
   const { data: transfers } = useTransfers(daoId)
 
-  const shouldDisable = useIsProposalButtonDisabled(daoId)
-
   const handleChangeTab = (newValue: number) => {
     setSelectedTab(newValue)
-  }
-  const onCloseTransfer = () => {
-    setOpenTransfer(false)
   }
 
   const currentTransfers = useMemo(() => {
@@ -161,7 +130,7 @@ export const Treasury: React.FC = () => {
             <Grid item>
               <TabsContainer container>
                 <Grid item>
-                  <StyledTab
+                  <SwitchTab
                     startIcon={
                       <TollIcon style={{ color: "inherit" }} color={selectedTab === 0 ? "secondary" : "inherit"} />
                     }
@@ -171,10 +140,10 @@ export const Treasury: React.FC = () => {
                     isSelected={selectedTab === 0}
                   >
                     Tokens
-                  </StyledTab>
+                  </SwitchTab>
                 </Grid>
                 <Grid item>
-                  <StyledTab
+                  <SwitchTab
                     startIcon={
                       <PaletteIcon style={{ color: "inherit" }} color={selectedTab === 1 ? "secondary" : "inherit"} />
                     }
@@ -184,10 +153,10 @@ export const Treasury: React.FC = () => {
                     isSelected={selectedTab === 1}
                   >
                     NFTs
-                  </StyledTab>
+                  </SwitchTab>
                 </Grid>
                 <Grid item>
-                  <StyledTab
+                  <SwitchTab
                     startIcon={
                       <ReceiptIcon style={{ color: "inherit" }} color={selectedTab === 2 ? "secondary" : "inherit"} />
                     }
@@ -197,24 +166,9 @@ export const Treasury: React.FC = () => {
                     isSelected={selectedTab === 2}
                   >
                     Transactions
-                  </StyledTab>
+                  </SwitchTab>
                 </Grid>
               </TabsContainer>
-            </Grid>
-            <Grid item>
-              {shouldDisable ? (
-                <Tooltip placement="bottom" title="Not on proposal creation period">
-                  <span>
-                    <SmallButton variant="contained" color="secondary" disabled>
-                      New Transfer
-                    </SmallButton>
-                  </span>
-                </Tooltip>
-              ) : (
-                <SmallButton variant="contained" color="secondary" onClick={() => setOpenTransfer(true)}>
-                  New Transfer
-                </SmallButton>
-              )}
             </Grid>
           </Grid>
 
@@ -229,6 +183,9 @@ export const Treasury: React.FC = () => {
 
             <TabPanel value={selectedTab} index={2}>
               <Grid container style={{ marginBottom: 32 }} direction="row" justifyContent="space-between">
+                <Grid item xs={isMobileSmall ? 6 : 4}>
+                  <SearchInput search={filterByName} />
+                </Grid>
                 <FiltersContainer
                   onClick={() => setOpenFiltersDialog(true)}
                   xs={isMobileSmall ? 6 : 2}
@@ -236,25 +193,17 @@ export const Treasury: React.FC = () => {
                   container
                   direction="row"
                   alignItems="center"
+                  justifyContent="flex-end"
                 >
                   <FilterAltIcon style={{ color: theme.palette.secondary.main, marginRight: 6 }} fontSize="small" />
                   <Typography color="secondary">Filter & Sort</Typography>
                 </FiltersContainer>
-                <Grid item xs={isMobileSmall ? 6 : 4}>
-                  <SearchInput search={filterByName} />
-                </Grid>
               </Grid>
               <TransfersTable transfers={currentTransfers || []} />
             </TabPanel>
           </ItemGrid>
         </TabsBox>
       </Grid>
-      <TreasuryDialog
-        shouldDisable={shouldDisable}
-        handleChangeTab={handleChangeTab}
-        open={openTransfer}
-        handleClose={onCloseTransfer}
-      />
       <FilterTransactionsDialog
         currentFilters={filters}
         saveFilters={handleFilters}

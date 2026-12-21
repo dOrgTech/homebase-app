@@ -5,7 +5,6 @@ import React, { useMemo, useState } from "react"
 import { useDAO } from "services/services/dao/hooks/useDAO"
 import { useProposals } from "services/services/dao/hooks/useProposals"
 import { LambdaProposal } from "services/services/dao/mappers/proposal/types"
-import { Hero } from "../../components/Hero"
 import { useDAOID } from "../DAO/router"
 import { RegistryTable } from "./components/RegistryTable"
 import { UpdatesTable } from "./components/UpdatesTable"
@@ -77,25 +76,27 @@ export const Registry: React.FC = () => {
   return (
     <>
       <Grid container direction="column" style={{ gap: 42, minHeight: "calc(100vh - 40px)" }}>
-        <Hero>
-          <Grid item xs container justifyContent="flex-end">
-            {shouldDisable ? (
-              <Tooltip placement="bottom" title="Not on proposal creation period">
-                <span>
-                  <SmallButton variant="contained" color="secondary" disabled>
+        <Grid item>
+          <RegistryTable
+            data={registryList}
+            action={
+              <>
+                {shouldDisable ? (
+                  <Tooltip placement="bottom" title="Not on proposal creation period">
+                    <span>
+                      <SmallButton variant="contained" color="secondary" disabled>
+                        Edit/Add Item
+                      </SmallButton>
+                    </span>
+                  </Tooltip>
+                ) : (
+                  <SmallButton variant="contained" color="secondary" onClick={() => setUpdateRegistryOpen(true)}>
                     Edit/Add Item
                   </SmallButton>
-                </span>
-              </Tooltip>
-            ) : (
-              <SmallButton variant="contained" color="secondary" onClick={() => setUpdateRegistryOpen(true)}>
-                Edit/Add Item
-              </SmallButton>
-            )}
-          </Grid>
-        </Hero>
-        <Grid item>
-          <RegistryTable data={registryList} />
+                )}
+              </>
+            }
+          />
         </Grid>
         <Grid item>
           <UpdatesTable data={proposals} />

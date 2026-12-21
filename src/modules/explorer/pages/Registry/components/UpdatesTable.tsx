@@ -119,7 +119,7 @@ const DesktopUpdatesTable: React.FC<{ data: RowData[] }> = ({ data }) => {
         <TableBody>
           {data.map((row, i) => (
             <TableRow key={`updatesrow-${i}`}>
-              <OverflowCell>{row.key.toUpperCase()}</OverflowCell>
+              <OverflowCell>{row.key}</OverflowCell>
               <OverflowCell>
                 <ProposalTitle proposalId={row.proposalId} agoraPostId={row.agoraPostId} />
               </OverflowCell>

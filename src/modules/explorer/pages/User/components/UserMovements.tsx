@@ -1,3 +1,4 @@
+import { SectionHeader } from "modules/explorer/components/SectionHeader"
 import React, { useEffect, useMemo, useState } from "react"
 import { Button, Grid, Theme, Typography, styled, useMediaQuery, useTheme } from "@mui/material"
 import { ReactComponent as VotingInactiveIcon } from "assets/logos/voting_inactive.svg"
@@ -40,17 +41,6 @@ const TransactionsFooter = styled(Grid)({
   minHeight: 34
 })
 
-const TitleText = styled(Typography)({
-  fontWeight: 600,
-  fontSize: 24
-})
-
-const SubtitleText = styled(Typography)(({ theme }) => ({
-  fontWeight: 300,
-  fontSize: 18,
-  color: theme.palette.primary.light
-}))
-
 const StyledTab = styled(({ isSelected, ...other }: any) => <Button {...other} />)(
   ({ theme, isSelected }: { theme: Theme; isSelected: boolean }) => ({
     "fontSize": 18,
@@ -78,7 +68,6 @@ const ActivityContainer = styled(Grid)(({ theme }) => ({
   background: theme.palette.primary.contrastText,
   padding: "40px 56px",
   borderRadius: 8,
-  marginTop: 32,
   [theme.breakpoints.down("lg")]: {
     padding: "30px 36px"
   }
@@ -205,14 +194,7 @@ export const UserMovements: React.FC<{
         </BackButtonText>
       ) : null}
 
-      <Grid container direction="column">
-        <Grid item>
-          <TitleText color="textPrimary">My Activity</TitleText>
-        </Grid>
-        <Grid item>
-          <SubtitleText>View your proposal and transaction activity</SubtitleText>
-        </Grid>
-      </Grid>
+      <SectionHeader title="Activity History" />
       <ActivityContainer>
         <Grid container>
           <Grid item>

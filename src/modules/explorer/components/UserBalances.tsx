@@ -2,6 +2,7 @@ import { Button, Grid, styled, Typography, useMediaQuery, useTheme } from "@mui/
 import React, { useMemo } from "react"
 import { useTezos } from "services/beacon/hooks/useTezos"
 import { useDAO } from "services/services/dao/hooks/useDAO"
+import { SectionHeader } from "modules/explorer/components/SectionHeader"
 import CancelIcon from "@mui/icons-material/Cancel"
 
 interface Balances {
@@ -56,18 +57,6 @@ const Balance = styled(Typography)({
   ["@media (max-width:1030px)"]: {
     fontSize: 30
   }
-})
-
-const OnChainTitle = styled(Typography)({
-  fontSize: 24,
-  fontWeight: 600
-})
-
-const OnChainSubtitle = styled(Typography)({
-  fontSize: 18,
-  fontWeight: 300,
-  color: "#bfc5ca",
-  lineHeight: "160%"
 })
 
 const OnChainBox = styled(Grid)(({ theme }) => ({
@@ -151,14 +140,10 @@ export const UserBalances: React.FC<{ daoId: string; canUnstakeVotes: boolean; o
     <Grid container direction="column" style={{ gap: 40 }}>
       {children}
       <Grid item container direction={isExtraSmall ? "column" : "row"} justifyContent="space-between">
-        <Grid container item direction="row">
-          <OnChainTitle align="center" color="textPrimary">
-            On-Chain {symbol} Balances
-          </OnChainTitle>
-        </Grid>
-        <Grid style={{ marginBottom: 24 }} container item direction="row">
-          <OnChainSubtitle>These settings only affect your participation in on-chain polls</OnChainSubtitle>
-        </Grid>
+        <SectionHeader
+          title={`On-Chain ${symbol} Balances`}
+          subtitle={`Voting on proposals requires depositing ${symbol} tokens into the DAO contract.`}
+        />
         <Grid container direction={isExtraSmall ? "column" : "row"} justifyContent="space-between">
           {dao &&
             balancesList.map(({ displayName, balance }, i) => (

@@ -1,4 +1,5 @@
-import { Grid, styled, Typography, useMediaQuery, useTheme } from "@mui/material"
+import { humanDuration } from "modules/explorer/utils/humanDuration"
+import { Grid, styled, Typography, useMediaQuery, useTheme, Tooltip } from "@mui/material"
 import { RegistryProposalFormValues } from "modules/explorer/components/UpdateRegistryDialog"
 import { TreasuryProposalFormValues } from "modules/explorer/components/NewTreasuryProposalDialog"
 import React, { useCallback, useEffect, useState } from "react"
@@ -60,6 +61,32 @@ const ActionDescriptionText = styled(Typography)(({ theme }) => ({
 const TitleContainer = styled(Grid)({
   marginBottom: 24
 })
+
+// One proposal type. When it can't be created now, it is clearly dimmed and its tooltip says why.
+const OptionCard: React.FC<{ title: string; description: string; lockedReason?: string; onClick: () => void }> = ({
+  title,
+  description,
+  lockedReason,
+  onClick
+}) => {
+  const card = (
+    <OptionContainer
+      onClick={lockedReason ? undefined : onClick}
+      aria-disabled={!!lockedReason}
+      style={lockedReason ? { opacity: 0.4, cursor: "not-allowed" } : undefined}
+    >
+      <ActionText color="textPrimary">{title}</ActionText>
+      <ActionDescriptionText color="textPrimary">{description}</ActionDescriptionText>
+    </OptionContainer>
+  )
+  return lockedReason ? (
+    <Tooltip title={lockedReason} placement="top" arrow>
+      {card}
+    </Tooltip>
+  ) : (
+    card
+  )
+}
 
 interface Action {
   id: any
@@ -151,7 +178,7 @@ const ProposalActionsDialogForTezos: React.FC<{
   queryType?: string
 }> = ({ open, handleClose, queryType }) => {
   const daoId = useDAOID()
-  const { data } = useDAO(daoId)
+  const { data, cycleInfo } = useDAO(daoId)
   const theme = useTheme()
   const isMobileSmall = useMediaQuery(theme.breakpoints.down("lg"))
   const { clearParams } = useQueryParams()
@@ -163,6 +190,12 @@ const ProposalActionsDialogForTezos: React.FC<{
 
   const liteDAOId = data?.liteDAOData?._id
   const shouldDisable = useIsProposalButtonDisabled(daoId)
+  // On-chain proposals can only be created in the proposing period.
+  const lockedReason = shouldDisable
+    ? `${
+        cycleInfo ? humanDuration(cycleInfo.blocksLeft * cycleInfo.timeEstimateForNextBlock) : "Some time"
+      } until on-chain proposals can be created`
+    : undefined
   const proposalActions = getActions()
 
   const handleOpenCustomProposalModal = useCallback(
@@ -229,32 +262,20 @@ const ProposalActionsDialogForTezos: React.FC<{
             <Typography color="textPrimary">Configuration Proposal</Typography>
           </TitleContainer>
           <Grid container spacing={2}>
-            {proposalActions.slice(0, 3).map((elem, index) =>
-              !liteDAOId && elem.id === "off-chain" ? null : (
-                <Grid key={index} item xs={isMobileSmall ? 12 : 4}>
-                  <OptionContainer
-                    onClick={() =>
-                      elem.id === "off-chain"
-                        ? handleLiteProposal()
-                        : !shouldDisable
-                          ? elem.isLambda
-                            ? handleOpenCustomProposalModal(elem.id)
-                            : handleOpenSupportedExecuteProposalModal(elem.id)
-                          : null
-                    }
-                  >
-                    <ActionText color={shouldDisable && elem.id !== "off-chain" ? "textSecondary" : "textPrimary"}>
-                      {elem.name}
-                    </ActionText>
-                    <ActionDescriptionText
-                      color={shouldDisable && elem.id !== "off-chain" ? "textSecondary" : "textPrimary"}
-                    >
-                      {elem.description}{" "}
-                    </ActionDescriptionText>
-                  </OptionContainer>
-                </Grid>
-              )
-            )}
+            {proposalActions.slice(0, 3).map(elem => (
+              <Grid key={elem.name} item xs={isMobileSmall ? 12 : 4}>
+                <OptionCard
+                  title={elem.name}
+                  description={elem.description}
+                  lockedReason={lockedReason}
+                  onClick={() =>
+                    elem.isLambda
+                      ? handleOpenCustomProposalModal(elem.id)
+                      : handleOpenSupportedExecuteProposalModal(elem.id)
+                  }
+                />
+              </Grid>
+            ))}
           </Grid>
         </Grid>
         <Grid container>
@@ -264,14 +285,14 @@ const ProposalActionsDialogForTezos: React.FC<{
           <Grid container spacing={2}>
             {getTreasuryActions()
               .filter(item => item.id !== "registry")
-              .map((elem, index) => (
-                <Grid key={index} item xs={isMobileSmall ? 12 : 4}>
-                  <OptionContainer onClick={() => (shouldDisable ? null : handleTreasuryProposal(elem.id))}>
-                    <ActionText color={shouldDisable ? "textSecondary" : "textPrimary"}>{elem.name}</ActionText>
-                    <ActionDescriptionText color={shouldDisable ? "textSecondary" : "textPrimary"}>
-                      {elem.description}{" "}
-                    </ActionDescriptionText>
-                  </OptionContainer>
+              .map(elem => (
+                <Grid key={elem.id} item xs={isMobileSmall ? 12 : 4}>
+                  <OptionCard
+                    title={elem.name}
+                    description={elem.description}
+                    lockedReason={lockedReason}
+                    onClick={() => handleTreasuryProposal(elem.id)}
+                  />
                 </Grid>
               ))}
           </Grid>
@@ -283,16 +304,11 @@ const ProposalActionsDialogForTezos: React.FC<{
           <Grid container spacing={2}>
             {proposalActions
               .filter(item => item.id === "off-chain")
-              .map((elem, index) =>
-                !liteDAOId && elem.id !== "off-chain" ? null : (
-                  <Grid key={index} item xs={isMobileSmall ? 12 : 4}>
-                    <OptionContainer onClick={() => handleLiteProposal()}>
-                      <ActionText color={"textPrimary"}>{elem.name}</ActionText>
-                      <ActionDescriptionText color={"textPrimary"}>{elem.description} </ActionDescriptionText>
-                    </OptionContainer>
-                  </Grid>
-                )
-              )}
+              .map(elem => (
+                <Grid key={elem.name} item xs={isMobileSmall ? 12 : 4}>
+                  <OptionCard title={elem.name} description={elem.description} onClick={() => handleLiteProposal()} />
+                </Grid>
+              ))}
           </Grid>
         </Grid>
         <Grid container>
@@ -301,12 +317,12 @@ const ProposalActionsDialogForTezos: React.FC<{
           </TitleContainer>
           <Grid container spacing={2}>
             <Grid item xs={isMobileSmall ? 12 : 4}>
-              <OptionContainer onClick={() => !shouldDisable && handleAciProposal()}>
-                <ActionText color={shouldDisable ? "textSecondary" : "textPrimary"}>Contract Call</ActionText>
-                <ActionDescriptionText color={shouldDisable ? "textSecondary" : "textPrimary"}>
-                  Invoke an endpoint on a deployed contract
-                </ActionDescriptionText>
-              </OptionContainer>
+              <OptionCard
+                title="Contract Call"
+                description="Invoke an endpoint on a deployed contract"
+                lockedReason={lockedReason}
+                onClick={() => handleAciProposal()}
+              />
             </Grid>
           </Grid>
         </Grid>
@@ -315,32 +331,20 @@ const ProposalActionsDialogForTezos: React.FC<{
             <Typography color="textPrimary">Function Proposal</Typography>
           </TitleContainer>
           <Grid container spacing={2}>
-            {proposalActions.slice(3, 6).map((elem, index) =>
-              !liteDAOId && elem.id === "off-chain" ? null : (
-                <Grid key={index} item xs={isMobileSmall ? 12 : 4}>
-                  <OptionContainer
-                    onClick={() =>
-                      elem.id === "off-chain"
-                        ? handleLiteProposal()
-                        : !shouldDisable
-                          ? elem.isLambda
-                            ? handleOpenCustomProposalModal(elem.id)
-                            : handleOpenSupportedExecuteProposalModal(elem.id)
-                          : null
-                    }
-                  >
-                    <ActionText color={shouldDisable && elem.id !== "off-chain" ? "textSecondary" : "textPrimary"}>
-                      {elem.name}
-                    </ActionText>
-                    <ActionDescriptionText
-                      color={shouldDisable && elem.id !== "off-chain" ? "textSecondary" : "textPrimary"}
-                    >
-                      {elem.description}{" "}
-                    </ActionDescriptionText>
-                  </OptionContainer>
-                </Grid>
-              )
-            )}
+            {proposalActions.slice(3, 6).map(elem => (
+              <Grid key={elem.name} item xs={isMobileSmall ? 12 : 4}>
+                <OptionCard
+                  title={elem.name}
+                  description={elem.description}
+                  lockedReason={lockedReason}
+                  onClick={() =>
+                    elem.isLambda
+                      ? handleOpenCustomProposalModal(elem.id)
+                      : handleOpenSupportedExecuteProposalModal(elem.id)
+                  }
+                />
+              </Grid>
+            ))}
           </Grid>
         </Grid>
         <Grid container>
@@ -350,14 +354,14 @@ const ProposalActionsDialogForTezos: React.FC<{
           <Grid container spacing={2}>
             {getTreasuryActions()
               .filter(item => item.id === "registry")
-              .map((elem, index) => (
-                <Grid key={index} item xs={isMobileSmall ? 12 : 4}>
-                  <OptionContainer onClick={() => (shouldDisable ? null : handleTreasuryProposal(elem.id))}>
-                    <ActionText color={shouldDisable ? "textSecondary" : "textPrimary"}>{elem.name}</ActionText>
-                    <ActionDescriptionText color={shouldDisable ? "textSecondary" : "textPrimary"}>
-                      {elem.description}{" "}
-                    </ActionDescriptionText>
-                  </OptionContainer>
+              .map(elem => (
+                <Grid key={elem.id} item xs={isMobileSmall ? 12 : 4}>
+                  <OptionCard
+                    title={elem.name}
+                    description={elem.description}
+                    lockedReason={lockedReason}
+                    onClick={() => handleTreasuryProposal(elem.id)}
+                  />
                 </Grid>
               ))}
           </Grid>

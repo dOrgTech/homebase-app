@@ -7,11 +7,11 @@ import {
   useTheme,
   InputAdornment,
   Tooltip,
-  Link,
-  Checkbox,
-  FormControlLabel
+  FormControlLabel,
+  Radio,
+  RadioGroup
 } from "@mui/material"
-import { validateContractAddress } from "@taquito/utils"
+import { validateAddress, validateContractAddress } from "@taquito/utils"
 import { NO_GUARDIAN_ADDRESS, guardianAddressError, isNoGuardian } from "services/contracts/baseDAO/guardian"
 
 import { useHistory, withRouter } from "react-router"
@@ -19,7 +19,8 @@ import { useRouteMatch } from "react-router-dom"
 import { Field, Form, Formik, FormikErrors, getIn } from "formik"
 import { TitleBlock } from "modules/common/TitleBlock"
 import { CreatorContext, ActionTypes, OrgSettings } from "modules/creator/state"
-import { useTokenMetadata } from "services/contracts/baseDAO/hooks/useTokenMetadata"
+import { GuardianMode } from "modules/creator/state/types"
+import { MetadataPendingError, useTokenMetadata } from "services/contracts/baseDAO/hooks/useTokenMetadata"
 import { useTezos } from "services/beacon/hooks/useTezos"
 import {
   InfoIconInput,
@@ -34,6 +35,27 @@ import {
   InfoIcon
 } from "components/ui/DaoCreator"
 
+// Set by the token creator's success page so the new token is filled in here.
+export const NEW_TOKEN_KEY = "creator:newToken"
+
+const GUARDIAN_OPTIONS: { mode: GuardianMode; title: string; description: string }[] = [
+  {
+    mode: "council",
+    title: "Guardian council (recommended)",
+    description: "A small group, one vote each, that can veto a proposal within minutes. You choose the members next."
+  },
+  {
+    mode: "contract",
+    title: "Existing contract",
+    description: "A multisig or another DAO you already have."
+  },
+  {
+    mode: "none",
+    title: "No guardian",
+    description: "No one can veto proposals."
+  }
+]
+
 const DaoSettingsForm = withRouter(({ submitForm, values, setFieldValue, errors, touched, setFieldTouched }: any) => {
   const theme = useTheme()
   const isMobile = useMediaQuery(theme.breakpoints.down("xl"))
@@ -41,8 +63,22 @@ const DaoSettingsForm = withRouter(({ submitForm, values, setFieldValue, errors,
   const {
     data: tokenMetadata,
     isLoading: loading,
-    error
-  } = useTokenMetadata(values?.governanceToken?.address, values?.governanceToken?.tokenId)
+    error,
+    failureReason
+  } = useTokenMetadata(values?.governanceToken?.address, values?.governanceToken?.tokenId, { waitForMetadata: true })
+  // A token made moments ago may not have its metadata indexed yet; say so while the lookup retries.
+  const waitingForMetadata = loading && failureReason instanceof MetadataPendingError
+  const metadataMissing = error instanceof MetadataPendingError
+
+  // A token just made in the token creator is filled in for the DAO.
+  useEffect(() => {
+    const newToken = sessionStorage.getItem(NEW_TOKEN_KEY)
+    if (newToken) {
+      sessionStorage.removeItem(NEW_TOKEN_KEY)
+      setFieldValue("governanceToken.address", newToken)
+      setFieldValue("governanceToken.tokenId", "0")
+    }
+  }, [setFieldValue])
 
   useEffect(() => {
     if (tokenMetadata) {
@@ -114,7 +150,13 @@ const DaoSettingsForm = withRouter(({ submitForm, values, setFieldValue, errors,
               }}
             />
           </CustomInputContainer>
-          {errors.governanceToken?.address && touched.governanceToken?.address ? (
+          {waitingForMetadata ? (
+            <Typography variant="body2" color="textSecondary" style={{ marginTop: 8 }}>
+              Waiting for the token&apos;s metadata to be indexed...
+            </Typography>
+          ) : metadataMissing ? (
+            <ErrorText>This token&apos;s metadata has no symbol</ErrorText>
+          ) : errors.governanceToken?.address && touched.governanceToken?.address ? (
             <ErrorText>{errors.governanceToken?.address}</ErrorText>
           ) : null}
         </Grid>
@@ -162,7 +204,36 @@ const DaoSettingsForm = withRouter(({ submitForm, values, setFieldValue, errors,
             Guardian{" "}
           </Typography>
         </Grid>
-        {!isNoGuardian(values.guardian) && (
+        <Grid item xs={12}>
+          <RadioGroup
+            value={values.guardianMode || "council"}
+            onChange={event => {
+              const mode = event.target.value as GuardianMode
+              setFieldValue("guardianMode", mode)
+              setFieldValue("guardian", mode === "none" ? NO_GUARDIAN_ADDRESS : "")
+            }}
+          >
+            {GUARDIAN_OPTIONS.map(option => (
+              <FormControlLabel
+                key={option.mode}
+                value={option.mode}
+                style={{ alignItems: "flex-start", marginBottom: 12 }}
+                control={<Radio color="secondary" style={{ paddingTop: 4 }} />}
+                label={
+                  <Box>
+                    <Typography variant="subtitle1" color="textSecondary" style={{ fontWeight: 400 }}>
+                      {option.title}
+                    </Typography>
+                    <Typography variant="subtitle2" color="textSecondary" style={{ opacity: 0.7 }}>
+                      {option.description}
+                    </Typography>
+                  </Box>
+                }
+              />
+            ))}
+          </RadioGroup>
+        </Grid>
+        {values.guardianMode === "contract" && (
           <Grid item xs={12}>
             <CustomInputContainer>
               <Field
@@ -188,28 +259,9 @@ const DaoSettingsForm = withRouter(({ submitForm, values, setFieldValue, errors,
                 }}
               ></Field>
             </CustomInputContainer>
+            {errors.guardian && touched.guardian ? <ErrorText>{errors.guardian}</ErrorText> : null}
           </Grid>
         )}
-        <Grid item xs={12}>
-          <FormControlLabel
-            control={
-              <Checkbox
-                color="secondary"
-                checked={isNoGuardian(values.guardian)}
-                onChange={event => {
-                  setFieldTouched("guardian")
-                  setFieldValue("guardian", event.target.checked ? NO_GUARDIAN_ADDRESS : "")
-                }}
-              />
-            }
-            label={
-              <Typography variant="body2" color="textSecondary">
-                No guardian: no one can veto proposals
-              </Typography>
-            }
-          />
-          {errors.guardian && touched.guardian ? <ErrorText>{errors.guardian}</ErrorText> : null}
-        </Grid>
       </SecondContainer>
       <SecondContainer container direction="row" alignItems="center">
         <Grid item xs={12}>
@@ -256,9 +308,11 @@ const validateForm = (values: OrgSettings) => {
     errors.description = "Required"
   }
 
-  const guardianError = guardianAddressError(values.guardian)
-  if (guardianError) {
-    errors.guardian = guardianError
+  if (values.guardianMode === "contract") {
+    const guardianError = guardianAddressError(values.guardian)
+    if (guardianError || isNoGuardian(values.guardian)) {
+      errors.guardian = guardianError || "Enter a guardian contract"
+    }
   }
 
   if (!values.governanceToken.address) {
@@ -285,7 +339,11 @@ const validateForm = (values: OrgSettings) => {
   if (!values.governanceToken.tokenMetadata) {
     errors.governanceToken = {
       ...errors.governanceToken,
-      address: "Could not find token"
+      address:
+        validateAddress(values.governanceToken.address) === 3 &&
+        validateContractAddress(values.governanceToken.address) !== 3
+          ? "That is a wallet address. Enter the token's contract address (KT1...)"
+          : "Could not find token"
     }
   }
 
@@ -306,7 +364,8 @@ export const DaoSettings = (): JSX.Element => {
   const { account } = useTezos()
 
   const saveStepInfo = (values: OrgSettings, { setSubmitting }: { setSubmitting: (b: boolean) => void }) => {
-    const newValues: OrgSettings = { ...values, administrator: account }
+    const guardianMode = values.guardianMode || "council"
+    const newValues: OrgSettings = { ...values, guardianMode, administrator: account }
     const newState = {
       ...state.data,
       orgSettings: newValues
@@ -314,7 +373,7 @@ export const DaoSettings = (): JSX.Element => {
     updateCache(newState)
     setSubmitting(true)
     dispatch({ type: ActionTypes.UPDATE_ORGANIZATION_SETTINGS, org: newValues })
-    history.push(`voting`)
+    history.push(guardianMode === "council" ? `council` : `voting`)
   }
 
   return (
@@ -324,11 +383,7 @@ export const DaoSettings = (): JSX.Element => {
         description={
           <DescriptionText variant="subtitle1">
             These settings will define the name, symbol, and initial distribution of your token. You will need a
-            pre-existing FA2 token to use as governance token. To deploy your own governance token you can go{" "}
-            <Link target="_blank" href="https://fa2-bakery.netlify.app/" color="secondary">
-              here
-            </Link>{" "}
-            and then come back.
+            pre-existing FA2 token to use as governance token. To deploy your own governance token, click Back twice.
           </DescriptionText>
         }
       ></TitleBlock>

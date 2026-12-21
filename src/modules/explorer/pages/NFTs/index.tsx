@@ -173,6 +173,9 @@ export const NFTs: React.FC = () => {
     <>
       <Grid container direction="column">
         <Grid container style={{ marginBottom: 32 }} direction="row" justifyContent="space-between">
+          <Grid item xs={isMobileSmall ? 6 : 4}>
+            <SearchInput search={filterByName} />
+          </Grid>
           <FiltersContainer
             onClick={() => setOpenFiltersDialog(true)}
             xs={isMobileSmall ? 6 : 2}
@@ -180,13 +183,11 @@ export const NFTs: React.FC = () => {
             container
             direction="row"
             alignItems="center"
+            justifyContent="flex-end"
           >
             <FilterAltIcon style={{ color: theme.palette.secondary.main, marginRight: 6 }} fontSize="small" />
             <Typography color="secondary">Filter & Sort</Typography>
           </FiltersContainer>
-          <Grid item xs={isMobileSmall ? 6 : 4}>
-            <SearchInput search={filterByName} />
-          </Grid>
         </Grid>
         <Grid item style={{ width: "inherit" }}>
           <Grid container justifyContent={isMobileSmall ? "center" : "space-between"} style={{ gap: 12 }}>
