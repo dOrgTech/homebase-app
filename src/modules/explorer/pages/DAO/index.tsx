@@ -1,4 +1,5 @@
-import React, { useMemo, useState } from "react"
+import React, { useMemo } from "react"
+import { Link as RouterLink } from "react-router-dom"
 import BigNumber from "bignumber.js"
 import { Grid, styled, Typography, useTheme, useMediaQuery, Avatar } from "@mui/material"
 
@@ -12,10 +13,7 @@ import { DAOEmailAlerts } from "../../components/DAOEmailAlerts"
 import { PendingVotesBanner } from "../../components/PendingVotesBanner"
 import { useAlertsOutcomeToast } from "modules/explorer/hooks/useAlertsOutcomeToast"
 
-import { SmallButton } from "../../../common/SmallButton"
-import { DaoSettingModal } from "./components/Settings"
 import SettingsIcon from "@mui/icons-material/Settings"
-import { SettingsDialog } from "./components/SettingsDialog"
 import { IconButton } from "@mui/material"
 import { FileCopyOutlined } from "@mui/icons-material"
 
@@ -53,10 +51,11 @@ const TitleText = styled(Typography)(({ theme }) => ({
   }
 }))
 
-const ViewSettings = styled(Grid)({
-  "fontWeight": 300,
+const SettingsLink = styled(RouterLink)({
+  "display": "flex",
+  "alignItems": "center",
   "gap": 8,
-  "cursor": "pointer",
+  "textDecoration": "none",
   "& h6": {
     fontWeight: 300
   }
@@ -95,18 +94,7 @@ export const DAOOverview: React.FC = () => {
   const name = data?.data?.name
   const description = data?.data?.description
 
-  const [openDialog, setOpenDialog] = useState(false)
-  const [openChangeDialog, setChangeOpenDialog] = useState(false)
-
   useAlertsOutcomeToast()
-
-  const handleCloseModal = () => {
-    setOpenDialog(false)
-  }
-
-  const handleCloseChangeModal = () => {
-    setChangeOpenDialog(false)
-  }
 
   const usersTableData = useMemo(() => {
     if (data?.data?.meta?.users) {
@@ -139,19 +127,12 @@ export const DAOOverview: React.FC = () => {
                 <TitleText color="textPrimary">{name}</TitleText>
               </Grid>
               <Grid item>
-                <ViewSettings container direction="row" alignItems="center" onClick={() => setOpenDialog(true)}>
+                <SettingsLink to={`/explorer/dao/${daoId}/settings`}>
                   <SettingsIcon style={{ fontSize: 18, color: theme.palette.secondary.main }} color="secondary" />
                   <Typography variant="body2" color="secondary">
-                    View Settings
+                    Settings
                   </Typography>
-                </ViewSettings>
-                <DaoSettingModal open={openDialog} handleClose={handleCloseModal} />
-              </Grid>
-              <Grid item>
-                <SmallButton onClick={() => setChangeOpenDialog(true)}>
-                  <Typography color="primary">Change Settings</Typography>
-                </SmallButton>
-                <SettingsDialog open={openChangeDialog} handleClose={handleCloseChangeModal} />
+                </SettingsLink>
               </Grid>
             </Grid>
           </Grid>

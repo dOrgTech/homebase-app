@@ -27,6 +27,11 @@ const RowValue = styled(Typography)(({ theme }) => ({
   }
 }))
 
+const SectionTitle = styled(Typography)({
+  fontSize: 20,
+  fontWeight: 600
+})
+
 const CustomTableContainer = styled(TableContainer)(({ theme }) => ({
   width: "inherit",
   [theme.breakpoints.down("lg")]: {}
@@ -98,7 +103,7 @@ export const DaoInfoTables: React.FC = () => {
                         ) : (
                           <Grid container direction="row" alignItems="center" justifyContent="flex-end">
                             {currentDelegate.data.address}
-                            <CopyButton text={dao.data.address} />
+                            <CopyButton text={currentDelegate.data.address} />
                           </Grid>
                         )
                       ) : (
@@ -112,9 +117,9 @@ export const DaoInfoTables: React.FC = () => {
           </TableBody>
         </Table>
       </CustomTableContainer>
-      <CustomTableContainer style={isMobileSmall ? { marginTop: 46 } : {}}>
-        <Typography color="textPrimary">Proposal & Voting Settings</Typography>
-        <Table style={{ marginTop: 32 }} aria-label="simple table">
+      <CustomTableContainer style={{ marginTop: 40 }}>
+        <SectionTitle color="textPrimary">Proposal & Voting Settings</SectionTitle>
+        <Table style={{ marginTop: 16 }} aria-label="simple table">
           <TableBody>
             {dao ? (
               <>
@@ -206,9 +211,9 @@ export const DaoInfoTables: React.FC = () => {
         </Table>
       </CustomTableContainer>
 
-      <CustomTableContainer style={isMobileSmall ? { marginTop: 46 } : {}}>
-        <Typography color="textPrimary">Quorum Settings</Typography>
-        <Table style={{ marginTop: 32 }} aria-label="simple table">
+      <CustomTableContainer style={{ marginTop: 40 }}>
+        <SectionTitle color="textPrimary">Quorum Settings</SectionTitle>
+        <Table style={{ marginTop: 16 }} aria-label="simple table">
           <TableBody>
             {dao ? (
               <>
