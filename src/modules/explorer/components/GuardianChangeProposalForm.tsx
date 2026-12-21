@@ -1,4 +1,4 @@
-import { Grid, styled, Typography, TextField } from "@mui/material"
+import { Grid, styled, Typography, TextField, Checkbox, FormControlLabel } from "@mui/material"
 import React, { useCallback, useEffect, useMemo } from "react"
 import { useDAO } from "services/services/dao/hooks/useDAO"
 import { SendButton } from "./ProposalFormSendButton"
@@ -9,7 +9,12 @@ import { useProposeGuardianChange } from "../../../services/contracts/baseDAO/ho
 import { ResponsiveDialog } from "./ResponsiveDialog"
 import * as yup from "yup"
 import { yupResolver } from "@hookform/resolvers/yup"
-import { validateContractAddress, validateAddress } from "@taquito/utils"
+import {
+  NO_GUARDIAN_ADDRESS,
+  guardianAddressError,
+  isContractAddress,
+  isNoGuardian
+} from "services/contracts/baseDAO/guardian"
 
 const ErrorText = styled(Typography)({
   fontSize: 14,
@@ -35,17 +40,11 @@ interface Props {
 
 const Content = styled(Grid)({})
 
-const isInvalidKtOrTzAddress = (address: string | undefined) => {
-  if (address !== undefined) {
-    return validateContractAddress(address) !== 3 && validateAddress(address) !== 3 ? false : true
-  }
-  return false
-}
-
 const validationSchema = yup.object({
-  newGuardianAddress: yup
-    .string()
-    .test("is-valid-address", "Must be a valid address", value => isInvalidKtOrTzAddress(value))
+  newGuardianAddress: yup.string().test("is-valid-guardian", (value, context) => {
+    const message = guardianAddressError(value)
+    return message ? context.createError({ message }) : true
+  })
 })
 
 export const GuardianChangeProposalForm: React.FC<Props> = ({ open, handleClose, defaultValues }) => {
@@ -101,7 +100,11 @@ export const GuardianChangeProposalForm: React.FC<Props> = ({ open, handleClose,
                 Current Guardian:{" "}
               </Typography>
               <Typography variant="subtitle2" color="secondary">
-                {dao.data.guardian}
+                {isNoGuardian(dao.data.guardian)
+                  ? "None (no veto)"
+                  : isContractAddress(dao.data.guardian)
+                    ? dao.data.guardian
+                    : `${dao.data.guardian} (a wallet, which cannot drop proposals)`}
               </Typography>
             </Grid>
           )}
@@ -122,15 +125,35 @@ export const GuardianChangeProposalForm: React.FC<Props> = ({ open, handleClose,
             </ProposalFormInput>
           </Grid> */}
           <Grid item>
-            <ProposalFormInput label={"New Guardian Address"}>
-              <Controller
-                control={methods.control}
-                name={`newGuardianAddress`}
-                render={({ field }) => (
-                  <TextField {...field} type="text" placeholder=" tz1..." InputProps={{ disableUnderline: true }} />
-                )}
-              />
-            </ProposalFormInput>
+            {!isNoGuardian(newGuardianAddress) && (
+              <ProposalFormInput label={"New Guardian Contract"}>
+                <Controller
+                  control={methods.control}
+                  name={`newGuardianAddress`}
+                  render={({ field }) => (
+                    <TextField {...field} type="text" placeholder="KT1..." InputProps={{ disableUnderline: true }} />
+                  )}
+                />
+              </ProposalFormInput>
+            )}
+            <FormControlLabel
+              control={
+                <Checkbox
+                  color="secondary"
+                  checked={isNoGuardian(newGuardianAddress)}
+                  onChange={event =>
+                    methods.setValue("newGuardianAddress", event.target.checked ? NO_GUARDIAN_ADDRESS : "", {
+                      shouldValidate: true
+                    })
+                  }
+                />
+              }
+              label={
+                <Typography variant="body2" color="textPrimary">
+                  No guardian: no one can veto proposals
+                </Typography>
+              }
+            />
             <ErrorText>{errors.newGuardianAddress?.message}</ErrorText>
           </Grid>
 

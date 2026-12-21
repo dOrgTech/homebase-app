@@ -364,7 +364,7 @@ export const ProposalDetails: React.FC = () => {
                   </Button>
                   <Tooltip
                     placement="bottom"
-                    title="Guardian and proposer may drop proposal at anytime. Anyone may drop proposal if proposal expired"
+                    title="The proposer may drop a proposal at any time, and anyone may drop it once it has expired. A guardian contract may also drop it."
                   >
                     <InfoIcon color="secondary" />
                   </Tooltip>

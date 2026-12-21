@@ -18,8 +18,6 @@ export const useCanDropProposal = (daoId: string, proposalId: string) => {
 
     const hasExpired = cycleInfo && proposal.getStatus(cycleInfo.currentLevel).status === ProposalStatus.EXPIRED
 
-    const isGuardian = dao.data.guardian.toLowerCase() === account.toLowerCase()
-
     const isNotExecutedOrDropped =
       (cycleInfo && proposal.getStatus(cycleInfo.currentLevel).status === ProposalStatus.DROPPED) ||
       (cycleInfo && proposal.getStatus(cycleInfo.currentLevel).status === ProposalStatus.EXECUTED)
@@ -28,6 +26,8 @@ export const useCanDropProposal = (daoId: string, proposalId: string) => {
     //   (id) => id.toLowerCase() === proposal.id.toLowerCase()
     // );
 
-    return !isNotExecutedOrDropped && (isProposer || hasExpired || isGuardian)
+    // The guardian is left out on purpose: the contract only accepts a drop from the guardian when the
+    // guardian is a contract, and a connected wallet never is.
+    return !isNotExecutedOrDropped && (isProposer || hasExpired)
   }, [account, cycleInfo, dao, proposal])
 }
