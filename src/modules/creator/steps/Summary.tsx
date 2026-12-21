@@ -256,7 +256,18 @@ export const Summary = (): JSX.Element => {
                 </KeyLabel>
               </Grid>
               <Grid item xs={7} container direction="row" alignItems="center" justifyContent="flex-end">
-                {isNoGuardian(state.data.orgSettings.guardian) ? (
+                {(state.data.orgSettings.guardianMode || "council") === "council" ? (
+                  <AdminAddress variant="subtitle2" color="textSecondary" align="right">
+                    Council of {state.data.guardianCouncil?.members.length ?? 0},{" "}
+                    {state.data.guardianCouncil?.approvals} approvals to veto,{" "}
+                    {state.data.guardianCouncil?.periodMinutes} minute periods
+                    {state.data.guardianCouncil?.members.map(m => (
+                      <span key={m} style={{ display: "block" }}>
+                        {toShortAddress(m)}
+                      </span>
+                    ))}
+                  </AdminAddress>
+                ) : isNoGuardian(state.data.orgSettings.guardian) ? (
                   <AdminAddress variant="subtitle2" color="textSecondary" align="right">
                     None (no veto)
                   </AdminAddress>

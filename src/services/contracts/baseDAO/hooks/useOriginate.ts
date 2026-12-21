@@ -7,6 +7,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { deployMetadataCarrier } from "services/contracts/metadataCarrier/deploy"
 import { useTezos } from "services/beacon/hooks/useTezos"
 import { BaseDAO } from ".."
+import { originateWithCouncil } from "../deployCouncil"
 import { getDAO } from "services/services/dao/services"
 import AnalyticsService from "services/services/analytics"
 import { getSignature } from "services/lite/utils"
@@ -78,94 +79,121 @@ export const useOriginate = (template: DAOTemplate) => {
 
   const result = useMutation<ContractAbstraction<ContractProvider | Wallet>, Error, OriginateParams>({
     mutationFn: async ({ metadataParams, params }) => {
-      const updatedStates = INITIAL_STATES
+      const withCouncil = template === "lambda" && (params.orgSettings.guardianMode || "council") === "council"
+      // A DAO with a guardian council has four creation steps before indexing instead of three.
+      const o = withCouncil ? 1 : 0
+      const updatedStates = withCouncil
+        ? Array.from({ length: INITIAL_STATES.length + 1 }, () => ({ activeText: "", completedText: "" }))
+        : INITIAL_STATES
 
       if (network.startsWith("etherlink")) {
         console.log("Deploying on Etherlink")
       }
-      updatedStates[0] = {
-        activeText: "Deploying Metadata Carrier Contract",
-        completedText: ""
+      let contract: ContractAbstraction<Wallet>
+      if (withCouncil) {
+        const progress = (step: number, activeText: string, completedText = "") => {
+          updatedStates[step] = { activeText: activeText || updatedStates[step].activeText, completedText }
+          setActiveState(step)
+          setStates([...updatedStates])
+        }
+        AnalyticsService.track("Started DAO origination", {
+          contract: "BaseDAO with guardian council",
+          daoName: params.orgSettings.name
+        })
+        const { mainAddress } = await originateWithCouncil({
+          tezos,
+          network,
+          params,
+          mainMetadata: metadataParams.metadata,
+          progress
+        })
+        contract = await tezos.wallet.at(mainAddress)
+      } else {
+        updatedStates[0] = {
+          activeText: "Deploying Metadata Carrier Contract",
+          completedText: ""
+        }
+
+        setActiveState(0)
+        setStates(updatedStates)
+
+        AnalyticsService.track("Started DAO origination", {
+          contract: "MetadataCarrier",
+          daoName: params.orgSettings.name,
+          daoType: params.template
+        })
+
+        const metadata = await deployMetadataCarrier({
+          ...metadataParams,
+          tezos,
+          connect
+        })
+
+        if (!metadata) {
+          throw new Error(`Could not deploy ${template}DAO because MetadataCarrier contract deployment failed`)
+        }
+
+        updatedStates[0] = {
+          ...updatedStates[0],
+          completedText: `Deployed Metadata Carrier with address "${metadata.deployAddress}" and key "${metadata.keyName}"`
+        }
+
+        updatedStates[1] = {
+          activeText: `Deploying ${template} DAO Contract`,
+          completedText: ""
+        }
+
+        setActiveState(1)
+        setStates(updatedStates)
+
+        AnalyticsService.track("Started DAO origination", {
+          contract: "BaseDAO",
+          daoName: params.orgSettings.name
+        })
+
+        const deployed = await BaseDAO.baseDeploy(template, {
+          tezos,
+          metadata,
+          params,
+          network
+        })
+
+        if (!deployed) {
+          throw new Error(`Error deploying ${template}DAO`)
+        }
+        contract = deployed
+
+        updatedStates[1] = {
+          ...updatedStates[1],
+          completedText: `Deployed ${template} DAO contract with address "${contract.address}"`
+        }
+
+        updatedStates[2] = {
+          activeText: `Waiting for DAO ownership to be transferred`,
+          completedText: ""
+        }
+
+        setActiveState(2)
+        setStates(updatedStates)
+
+        const tx = await BaseDAO.transferOwnershipToItself(contract.address, tezos)
+
+        if (!tx) {
+          throw new Error(`Error transferring ownership of ${template}DAO to itself`)
+        }
+
+        updatedStates[2] = {
+          ...updatedStates[2],
+          completedText: `Ownership of ${template} DAO transferred to the DAO "${contract.address}"`
+        }
       }
 
-      setActiveState(0)
-      setStates(updatedStates)
-
-      AnalyticsService.track("Started DAO origination", {
-        contract: "MetadataCarrier",
-        daoName: params.orgSettings.name,
-        daoType: params.template
-      })
-
-      const metadata = await deployMetadataCarrier({
-        ...metadataParams,
-        tezos,
-        connect
-      })
-
-      if (!metadata) {
-        throw new Error(`Could not deploy ${template}DAO because MetadataCarrier contract deployment failed`)
-      }
-
-      updatedStates[0] = {
-        ...updatedStates[0],
-        completedText: `Deployed Metadata Carrier with address "${metadata.deployAddress}" and key "${metadata.keyName}"`
-      }
-
-      updatedStates[1] = {
-        activeText: `Deploying ${template} DAO Contract`,
-        completedText: ""
-      }
-
-      setActiveState(1)
-      setStates(updatedStates)
-
-      AnalyticsService.track("Started DAO origination", {
-        contract: "BaseDAO",
-        daoName: params.orgSettings.name
-      })
-
-      const contract = await BaseDAO.baseDeploy(template, {
-        tezos,
-        metadata,
-        params,
-        network
-      })
-
-      if (!contract) {
-        throw new Error(`Error deploying ${template}DAO`)
-      }
-
-      updatedStates[1] = {
-        ...updatedStates[1],
-        completedText: `Deployed ${template} DAO contract with address "${contract.address}"`
-      }
-
-      updatedStates[2] = {
-        activeText: `Waiting for DAO ownership to be transferred`,
-        completedText: ""
-      }
-
-      setActiveState(2)
-      setStates(updatedStates)
-
-      const tx = await BaseDAO.transferOwnershipToItself(contract.address, tezos)
-
-      if (!tx) {
-        throw new Error(`Error transferring ownership of ${template}DAO to itself`)
-      }
-
-      updatedStates[2] = {
-        ...updatedStates[2],
-        completedText: `Ownership of ${template} DAO transferred to the DAO "${contract.address}"`
-      }
-
-      updatedStates[3] = {
+      updatedStates[o + 3] = {
         activeText: `Waiting for DAO to be indexed`,
         completedText: ""
       }
 
-      setActiveState(3)
+      setActiveState(o + 3)
       setStates(updatedStates)
 
       AnalyticsService.track("Completed DAO creation", {
@@ -182,12 +210,12 @@ export const useOriginate = (template: DAOTemplate) => {
 
       const indexed = await waitForIndexation(contract.address)
 
-      updatedStates[4] = {
+      updatedStates[o + 4] = {
         activeText: `Deployling Lite DAO`,
         completedText: ""
       }
 
-      setActiveState(4)
+      setActiveState(o + 4)
       setStates(updatedStates)
 
       if (wallet) {
@@ -216,22 +244,22 @@ export const useOriginate = (template: DAOTemplate) => {
           throw new Error(data.message)
         }
 
-        updatedStates[4] = {
+        updatedStates[o + 4] = {
           activeText: "",
           completedText: "Successfully deployed Lite DAO"
         }
 
-        setActiveState(5)
+        setActiveState(o + 5)
         setStates(updatedStates)
 
-        updatedStates[5] = {
-          ...updatedStates[5],
+        updatedStates[o + 5] = {
+          ...updatedStates[o + 5],
           completedText: indexed
             ? `Deployed ${metadataParams.metadata.unfrozenToken.name} successfully`
             : `Deployed ${metadataParams.metadata.unfrozenToken.name} successfully, but metadata has not been indexed yet. This usually takes a few minutes, your DAO page may not be available yet.`
         }
 
-        setActiveState(6)
+        setActiveState(o + 6)
         setStates(updatedStates)
       }
 

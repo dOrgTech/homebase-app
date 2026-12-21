@@ -1,6 +1,16 @@
 import { Token } from "models/Token"
 
+// "council": a guardian council DAO is created with the DAO. "contract": an existing contract. "none": no veto.
+export type GuardianMode = "council" | "contract" | "none"
+
+export type GuardianCouncilSettings = {
+  members: string[]
+  approvals: number
+  periodMinutes: number
+}
+
 export type OrgSettings = {
+  guardianMode?: GuardianMode
   name: string
   symbol: string
   description: string
@@ -46,6 +56,7 @@ export type VotingSettings = {
 
 export interface MigrationParams {
   template: DAOTemplate
+  guardianCouncil?: GuardianCouncilSettings
   orgSettings: OrgSettings
   votingSettings: VotingSettings
   quorumSettings: QuorumSettings
@@ -135,6 +146,13 @@ function updateDeploymentStatus({ deploying, contract }: DeploymentStatus) {
   }
 }
 
+function updateGuardianCouncil(council: GuardianCouncilSettings) {
+  return <const>{
+    type: ActionTypes.UPDATE_GUARDIAN_COUNCIL,
+    council
+  }
+}
+
 function clearCache() {
   return <const>{
     type: ActionTypes.CLEAR_CACHE
@@ -149,6 +167,7 @@ export type CreatorAction = ReturnType<
   | typeof updateDeploymentStatus
   | typeof clearCache
   | typeof updateTemplate
+  | typeof updateGuardianCouncil
 >
 
 export enum ActionTypes {
@@ -158,6 +177,7 @@ export enum ActionTypes {
   UPDATE_QUORUM_SETTINGS = "UPDATE_QUORUM_SETTINGS",
   UPDATE_ORGANIZATION_SETTINGS = "UPDATE_ORGANIZATION_SETTINGS",
   UPDATE_DEPLOYMENT_STATUS = "UPDATE_DEPLOYMENT_STATUS",
+  UPDATE_GUARDIAN_COUNCIL = "UPDATE_GUARDIAN_COUNCIL",
   CLEAR_CACHE = "CLEAR_CACHE"
 }
 export interface TokenHolder {

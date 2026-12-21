@@ -15,6 +15,7 @@ import { ProposalDetails } from "../ProposalDetails"
 import { Proposals } from "../Proposals"
 import { Registry } from "../Registry"
 import { Treasury } from "../Treasury"
+import { Guardian } from "../Guardian"
 
 const PageLayout = styled("div")(({ theme }) => ({
   background: theme.palette.primary.dark,
@@ -120,6 +121,9 @@ export const DAORouter = (): JSX.Element => {
           </DAORoute>
           <DAORoute path={`${match.url}/registry`}>
             <Registry />
+          </DAORoute>
+          <DAORoute path={`${match.url}/guardian`}>
+            <Guardian />
           </DAORoute>
           <DAORoute path={`${match.url}/user`}>
             <User />

@@ -8,8 +8,9 @@ import {
   InputAdornment,
   Tooltip,
   Link,
-  Checkbox,
-  FormControlLabel
+  FormControlLabel,
+  Radio,
+  RadioGroup
 } from "@mui/material"
 import { validateContractAddress } from "@taquito/utils"
 import { NO_GUARDIAN_ADDRESS, guardianAddressError, isNoGuardian } from "services/contracts/baseDAO/guardian"
@@ -19,6 +20,7 @@ import { useRouteMatch } from "react-router-dom"
 import { Field, Form, Formik, FormikErrors, getIn } from "formik"
 import { TitleBlock } from "modules/common/TitleBlock"
 import { CreatorContext, ActionTypes, OrgSettings } from "modules/creator/state"
+import { GuardianMode } from "modules/creator/state/types"
 import { useTokenMetadata } from "services/contracts/baseDAO/hooks/useTokenMetadata"
 import { useTezos } from "services/beacon/hooks/useTezos"
 import {
@@ -33,6 +35,24 @@ import {
   SecondContainer,
   InfoIcon
 } from "components/ui/DaoCreator"
+
+const GUARDIAN_OPTIONS: { mode: GuardianMode; title: string; description: string }[] = [
+  {
+    mode: "council",
+    title: "Guardian council (recommended)",
+    description: "A small group, one vote each, that can veto a proposal within minutes. You choose the members next."
+  },
+  {
+    mode: "contract",
+    title: "Existing contract",
+    description: "A multisig or another DAO you already have."
+  },
+  {
+    mode: "none",
+    title: "No guardian",
+    description: "No one can veto proposals."
+  }
+]
 
 const DaoSettingsForm = withRouter(({ submitForm, values, setFieldValue, errors, touched, setFieldTouched }: any) => {
   const theme = useTheme()
@@ -162,7 +182,35 @@ const DaoSettingsForm = withRouter(({ submitForm, values, setFieldValue, errors,
             Guardian{" "}
           </Typography>
         </Grid>
-        {!isNoGuardian(values.guardian) && (
+        <Grid item xs={12}>
+          <RadioGroup
+            value={values.guardianMode || "council"}
+            onChange={event => {
+              const mode = event.target.value as GuardianMode
+              setFieldValue("guardianMode", mode)
+              setFieldValue("guardian", mode === "none" ? NO_GUARDIAN_ADDRESS : "")
+            }}
+          >
+            {GUARDIAN_OPTIONS.map(option => (
+              <FormControlLabel
+                key={option.mode}
+                value={option.mode}
+                control={<Radio color="secondary" />}
+                label={
+                  <Box style={{ padding: "6px 0" }}>
+                    <Typography variant="body2" color="textPrimary">
+                      {option.title}
+                    </Typography>
+                    <Typography variant="body2" color="textSecondary">
+                      {option.description}
+                    </Typography>
+                  </Box>
+                }
+              />
+            ))}
+          </RadioGroup>
+        </Grid>
+        {values.guardianMode === "contract" && (
           <Grid item xs={12}>
             <CustomInputContainer>
               <Field
@@ -188,28 +236,9 @@ const DaoSettingsForm = withRouter(({ submitForm, values, setFieldValue, errors,
                 }}
               ></Field>
             </CustomInputContainer>
+            {errors.guardian && touched.guardian ? <ErrorText>{errors.guardian}</ErrorText> : null}
           </Grid>
         )}
-        <Grid item xs={12}>
-          <FormControlLabel
-            control={
-              <Checkbox
-                color="secondary"
-                checked={isNoGuardian(values.guardian)}
-                onChange={event => {
-                  setFieldTouched("guardian")
-                  setFieldValue("guardian", event.target.checked ? NO_GUARDIAN_ADDRESS : "")
-                }}
-              />
-            }
-            label={
-              <Typography variant="body2" color="textSecondary">
-                No guardian: no one can veto proposals
-              </Typography>
-            }
-          />
-          {errors.guardian && touched.guardian ? <ErrorText>{errors.guardian}</ErrorText> : null}
-        </Grid>
       </SecondContainer>
       <SecondContainer container direction="row" alignItems="center">
         <Grid item xs={12}>
@@ -256,9 +285,11 @@ const validateForm = (values: OrgSettings) => {
     errors.description = "Required"
   }
 
-  const guardianError = guardianAddressError(values.guardian)
-  if (guardianError) {
-    errors.guardian = guardianError
+  if (values.guardianMode === "contract") {
+    const guardianError = guardianAddressError(values.guardian)
+    if (guardianError || isNoGuardian(values.guardian)) {
+      errors.guardian = guardianError || "Enter a guardian contract"
+    }
   }
 
   if (!values.governanceToken.address) {
@@ -306,7 +337,8 @@ export const DaoSettings = (): JSX.Element => {
   const { account } = useTezos()
 
   const saveStepInfo = (values: OrgSettings, { setSubmitting }: { setSubmitting: (b: boolean) => void }) => {
-    const newValues: OrgSettings = { ...values, administrator: account }
+    const guardianMode = values.guardianMode || "council"
+    const newValues: OrgSettings = { ...values, guardianMode, administrator: account }
     const newState = {
       ...state.data,
       orgSettings: newValues
@@ -314,7 +346,7 @@ export const DaoSettings = (): JSX.Element => {
     updateCache(newState)
     setSubmitting(true)
     dispatch({ type: ActionTypes.UPDATE_ORGANIZATION_SETTINGS, org: newValues })
-    history.push(`voting`)
+    history.push(guardianMode === "council" ? `council` : `voting`)
   }
 
   return (

@@ -373,11 +373,11 @@ const GovernanceForm = ({ submitForm, values, setFieldValue, errors, touched, se
         },
         back: {
           text: "Back",
-          handler: () => history.push(`dao`)
+          handler: () => history.push((orgSettings.guardianMode || "council") === "council" ? `council` : `dao`)
         }
       })
     }
-  }, [dispatch, errors, history, match.path, match.url, submitForm, values])
+  }, [dispatch, errors, history, match.path, match.url, submitForm, values, orgSettings.guardianMode])
 
   return (
     <>
