@@ -9,7 +9,6 @@ import { ReactComponent as UserIcon } from "assets/logos/user.svg"
 import { ReactComponent as MembersIcon } from "assets/logos/members.svg"
 import React, { useContext, useEffect, useState } from "react"
 import { useDAOID } from "../pages/DAO/router"
-import { useCouncilAddress } from "services/services/dao/hooks/useGuardianCouncil"
 import { useDAO } from "services/services/dao/hooks/useDAO"
 import { useTezos } from "services/beacon/hooks/useTezos"
 import { useLocation } from "react-router"
@@ -154,7 +153,7 @@ interface Page {
   href: string
 }
 
-const getPages = (daoId: string, etherlinkDaoSelected: boolean, hasCouncil = false): Page[] => {
+const getPages = (daoId: string, etherlinkDaoSelected: boolean): Page[] => {
   const defaultPages = [
     {
       pathId: "overview",
@@ -188,23 +187,12 @@ const getPages = (daoId: string, etherlinkDaoSelected: boolean, hasCouncil = fal
     }
   ]
 
-  if (hasCouncil && !etherlinkDaoSelected) {
-    defaultPages.splice(defaultPages.length - 1, 0, {
-      pathId: "guardian",
-      name: "Guardian",
-      icon: MembersIcon,
-      href: `/explorer/dao/${daoId}/guardian`
-    })
-  }
-
-  if (etherlinkDaoSelected) {
-    defaultPages.splice(defaultPages.length - 1, 0, {
-      pathId: "members",
-      name: "Members",
-      icon: MembersIcon,
-      href: `/explorer/etherlink/dao/${daoId}/members`
-    })
-  }
+  defaultPages.splice(defaultPages.length - 1, 0, {
+    pathId: "members",
+    name: "Members",
+    icon: MembersIcon,
+    href: etherlinkDaoSelected ? `/explorer/etherlink/dao/${daoId}/members` : `/explorer/dao/${daoId}/members`
+  })
 
   return defaultPages
 }
@@ -269,7 +257,6 @@ export const NavigationMenu: React.FC<{ disableMobileMenu?: boolean }> = ({ disa
   const daoId = useDAOID()
   const etherlinkDaoId = useEtherlinkDAOID()
   const { data: dao } = useDAO(daoId)
-  const councilId = useCouncilAddress(daoId)
   const path = useLocation()
   const pathId = path.pathname.split("/").slice(-1)[0]
   const theme = useTheme()
@@ -291,11 +278,9 @@ export const NavigationMenu: React.FC<{ disableMobileMenu?: boolean }> = ({ disa
         disabledPages.push("Treasury")
       }
 
-      setPages(
-        getPages(daoId || etherlinkDaoId, isEtherlink, !!councilId).filter(page => !disabledPages.includes(page.name))
-      )
+      setPages(getPages(daoId || etherlinkDaoId, isEtherlink).filter(page => !disabledPages.includes(page.name)))
     }
-  }, [account, dao, daoId, etherlink.isConnected, etherlinkDaoId, etherlinkDaoSelected, councilId])
+  }, [account, dao, daoId, etherlink.isConnected, etherlinkDaoId, etherlinkDaoSelected])
 
   if (location.pathname === "/explorer/daos" || location.pathname === "/explorer/daos/") return null
 

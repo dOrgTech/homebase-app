@@ -11,7 +11,7 @@ import fa2_single_asset_delegated from "services/contracts/token/assets/fa2_sing
 import { buildTokenStorage } from "services/contracts/token"
 import { BaseDAO } from "./class"
 import { getContract } from "./utils"
-import { councilTzktUrl } from "services/services/dao/hooks/useGuardianCouncil"
+import { tzktApiUrl } from "services/bakingBad"
 import { BURN_ADDRESS } from "./addresses"
 import {
   COUNCIL_DESCRIPTION_PREFIX,
@@ -32,7 +32,7 @@ const waitForTokenMetadata = async (network: Network, token: string, timeoutMs =
   const deadline = Date.now() + timeoutMs
   while (Date.now() < deadline) {
     try {
-      const res = await fetch(`${councilTzktUrl(network)}/v1/tokens?contract=${token}&tokenId=0&select=metadata`)
+      const res = await fetch(`${tzktApiUrl(network)}/v1/tokens?contract=${token}&tokenId=0&select=metadata`)
       const [metadata] = await res.json()
       if (metadata?.symbol) {
         return

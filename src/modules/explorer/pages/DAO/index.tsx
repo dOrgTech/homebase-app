@@ -1,6 +1,5 @@
-import React, { useMemo } from "react"
+import React from "react"
 import { Link as RouterLink } from "react-router-dom"
-import BigNumber from "bignumber.js"
 import { Grid, styled, Typography, useTheme, useMediaQuery, Avatar } from "@mui/material"
 
 import { useDAO } from "services/services/dao/hooks/useDAO"
@@ -8,7 +7,6 @@ import { useDAOID } from "./router"
 
 import { ContentContainer } from "../../components/ContentContainer"
 import { DAOStatsRow } from "../../components/DAOStatsRow"
-import { UsersTable } from "../../components/UsersTable"
 import { DAOEmailAlerts } from "../../components/DAOEmailAlerts"
 import { PendingVotesBanner } from "../../components/PendingVotesBanner"
 import { useAlertsOutcomeToast } from "modules/explorer/hooks/useAlertsOutcomeToast"
@@ -85,36 +83,15 @@ const SubtitleText = styled(Typography)(({ theme }) => ({
 
 export const DAOOverview: React.FC = () => {
   const daoId = useDAOID()
-  const { data, cycleInfo, ledger } = useDAO(daoId)
+  const { data } = useDAO(daoId)
   console.log("dataDAO", data)
   const theme = useTheme()
   const isExtraSmall = useMediaQuery(theme.breakpoints.down("md"))
-  const symbol = data?.data?.token?.symbol?.toUpperCase() || "Unknown"
 
   const name = data?.data?.name
   const description = data?.data?.description
 
   useAlertsOutcomeToast()
-
-  const usersTableData = useMemo(() => {
-    if (data?.data?.meta?.users) {
-      return data.data.meta.users
-    }
-
-    if (!ledger || !cycleInfo || !data) {
-      return []
-    }
-
-    return ledger
-      .sort((a, b) => b.available_balance.minus(a.available_balance).toNumber())
-      .map(p => ({
-        address: p.holder.address,
-        totalStaked: new BigNumber(p.total_balance).dp(10, 1).toString(),
-        availableStaked: new BigNumber(p.available_balance).dp(10, 1).toString(),
-        votes: p.holder.votes_cast.toString(),
-        proposalsVoted: p.holder.proposals_voted.toString()
-      }))
-  }, [cycleInfo, data, ledger])
 
   return (
     <Grid container direction="column" style={{ gap: isExtraSmall ? 25 : 32 }}>
@@ -217,10 +194,6 @@ export const DAOOverview: React.FC = () => {
       {data?.data.address && !data?.data.network?.startsWith("etherlink") ? (
         <DAOEmailAlerts daoAddress={data.data.address} daoName={data.data.name} />
       ) : null}
-
-      <Grid item style={{ width: "inherit" }}>
-        <UsersTable data={usersTableData} symbol={symbol || ""} />
-      </Grid>
     </Grid>
   )
 }

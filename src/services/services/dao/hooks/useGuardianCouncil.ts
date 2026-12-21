@@ -2,16 +2,13 @@ import { useMemo } from "react"
 import { useQuery } from "@tanstack/react-query"
 import BigNumber from "bignumber.js"
 import { encodeAddress } from "@taquito/utils"
-import { Network } from "services/beacon"
-import { networkNameMap } from "services/bakingBad"
+import { tzktApiUrl } from "services/bakingBad"
 import { useTezos } from "services/beacon/hooks/useTezos"
 import { getDAO } from "services/services/dao/services"
 import { useDAO } from "services/services/dao/hooks/useDAO"
 import { useProposals } from "services/services/dao/hooks/useProposals"
 import { LambdaProposal, Proposal } from "services/services/dao/mappers/proposal/types"
 import { COUNCIL_SEAT_UNITS, VETO_HANDLER } from "services/contracts/baseDAO/guardianCouncil"
-
-export const councilTzktUrl = (network: Network) => `https://api.${networkNameMap[network]}.tzkt.io`
 
 // The guardian of a DAO is a council when it is itself an indexed DAO.
 export const useCouncilAddress = (daoId: string) => {
@@ -41,7 +38,7 @@ export const useCouncilMembers = (councilId?: string) => {
     queryKey: ["councilSeats", token?.contract],
     queryFn: async () => {
       const res = await fetch(
-        `${councilTzktUrl(network)}/v1/tokens/balances?token.contract=${token?.contract}&token.tokenId=${token?.token_id}&balance.gt=0&limit=200&select=account.address,balance`
+        `${tzktApiUrl(network)}/v1/tokens/balances?token.contract=${token?.contract}&token.tokenId=${token?.token_id}&balance.gt=0&limit=200&select=account.address,balance`
       )
       return (await res.json()) as { "account.address": string; "balance": string }[]
     },
