@@ -204,7 +204,7 @@ const DaoSettingsForm = withRouter(({ submitForm, values, setFieldValue, errors,
             }
             label={
               <Typography variant="body2" color="textSecondary">
-                No veto: nobody can drop a proposal except its proposer, or anyone once it has expired
+                No guardian: no one can veto proposals
               </Typography>
             }
           />

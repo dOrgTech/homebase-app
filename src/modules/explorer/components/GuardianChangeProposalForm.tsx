@@ -150,7 +150,7 @@ export const GuardianChangeProposalForm: React.FC<Props> = ({ open, handleClose,
               }
               label={
                 <Typography variant="body2" color="textPrimary">
-                  No veto: remove the guardian
+                  No guardian: no one can veto proposals
                 </Typography>
               }
             />

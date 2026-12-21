@@ -15,7 +15,7 @@ export const guardianAddressError = (address?: string) => {
     return undefined
   }
   if (!address) {
-    return "Enter a guardian contract, or choose no veto"
+    return "Enter a guardian contract, or choose No guardian"
   }
   if (!isContractAddress(address)) {
     return "Must be a contract address (KT1...). A wallet cannot drop proposals"
