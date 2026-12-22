@@ -100,6 +100,11 @@ export const councilQuorumPercent = (approvals: number, members: number) => {
 
 export const MAX_COUNCIL_MEMBERS = 50
 
+// TzKT code hashes, the same on every network: the DAO contract the app deploys (every Homebase DAO on mainnet runs it)
+// and the token contract it deploys for council seats. A council on other code could hide a way around these checks.
+export const DAO_CODE_HASH = -817002492
+export const COUNCIL_TOKEN_CODE_HASH = 2085366291
+
 // The contract needs the execution delay to be longer than two periods; a short margin keeps a veto fast.
 export const councilTimings = (periodMinutes: number, blockTimeSeconds: number) => {
   const period = Math.max(1, Math.round((periodMinutes * 60) / blockTimeSeconds))
