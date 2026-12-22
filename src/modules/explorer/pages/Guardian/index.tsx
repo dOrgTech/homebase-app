@@ -36,6 +36,10 @@ import {
   useCouncilMembers,
   useCouncilVetoes
 } from "services/services/dao/hooks/useGuardianCouncil"
+import { useHasHandler } from "services/services/dao/hooks/useGuardianCandidate"
+import { SEATS_HANDLER } from "services/contracts/baseDAO/guardianCouncil"
+import { GuardianCandidate } from "modules/explorer/components/GuardianCandidate"
+import { CouncilSetup, councilSetupKey } from "./CouncilSetup"
 
 const SectionTitle = styled(Typography)({
   fontSize: 24,
@@ -214,7 +218,7 @@ const ActionButton: React.FC<{ busy?: string; disabled?: boolean; onClick: () =>
 
 export const Guardian: React.FC = () => {
   const daoId = useDAOID()
-  const { account } = useTezos()
+  const { account, network } = useTezos()
   const theme = useTheme()
   const isPhone = useMediaQuery(theme.breakpoints.down("sm"))
   const { data: dao, cycleInfo: daoCycle } = useDAO(daoId)
@@ -224,6 +228,7 @@ export const Guardian: React.FC = () => {
   const members = useCouncilMembers(councilId)
   const vetoes = useCouncilVetoes(councilId)
   const { data: mainProposals } = useProposals(daoId)
+  const { data: hasSeatsHandler } = useHasHandler(councilId ? daoId : "", SEATS_HANDLER)
   const queryClient = useQueryClient()
   const { mutate, isPending, variables } = useSend()
   const [newMember, setNewMember] = useState("")
@@ -249,6 +254,13 @@ export const Guardian: React.FC = () => {
     inFlight === id ? working : awaiting[id] ? "Confirmed, refreshing..." : undefined
 
   // While something is awaited, refresh every few seconds and release each action once the page shows it.
+  // Once the DAO has a council, a setup saved in this browser is done.
+  useEffect(() => {
+    if (councilId) {
+      localStorage.removeItem(councilSetupKey(network, daoId))
+    }
+  }, [councilId, network, daoId])
+
   const awaitingCount = Object.keys(awaiting).length
   useEffect(() => {
     if (!awaitingCount) return
@@ -270,7 +282,7 @@ export const Guardian: React.FC = () => {
       if (id.startsWith("approve:"))
         return vetoes.some(v => v.proposal.id === id.slice(8) && v.proposal.voters.some(x => x.address === account))
       if (id === "deposit") return !!members && !members.some(m => m.address === account && m.inWallet.gt(0))
-      if (id === "member") return (mainProposals?.length ?? 0) > awaiting[id].proposals
+      if (id === "member" || id === "seats-handler") return (mainProposals?.length ?? 0) > awaiting[id].proposals
       return true
     }
     const finished = ids.filter(id => shown(id) || Date.now() - awaiting[id].since > AWAIT_LIMIT_MS)
@@ -288,6 +300,16 @@ export const Guardian: React.FC = () => {
   if (!dao || !checked) {
     return loading
   }
+
+  const isLive = (p: { getStatus: (level: number) => { status: ProposalStatus } }) =>
+    !!daoCycle && VETOABLE.includes(p.getStatus(daoCycle.currentLevel).status)
+  const liveGuardianChanges = (mainProposals || []).filter(p => p.metadata.update_guardian && isLive(p))
+  const liveSeatsHandler = (mainProposals || []).find(
+    p =>
+      (p as any).metadata.lambdaType === "add_handler" &&
+      (p as any).metadata.lambdaHandler?.name === SEATS_HANDLER &&
+      isLive(p)
+  )
 
   if (!councilId) {
     const guardian = dao.data.guardian
@@ -327,6 +349,27 @@ export const Guardian: React.FC = () => {
           )}
           <Muted variant="body2">A Change Guardian proposal can replace the guardian.</Muted>
         </Card>
+        {liveGuardianChanges.map(p => (
+          <Grid container direction="column" key={p.id} style={{ gap: 12 }}>
+            <Grid container alignItems="center" style={{ gap: 16 }}>
+              <Link
+                component={RouterLink}
+                to={`/explorer/dao/${daoId}/proposal/${p.id}`}
+                color="textPrimary"
+                variant="body1"
+                underline="hover"
+                style={{ fontWeight: 600 }}
+              >
+                Open proposal to change the guardian
+              </Link>
+              {daoCycle ? <StatusBadge status={p.getStatus(daoCycle.currentLevel).status} /> : null}
+            </Grid>
+            <GuardianCandidate daoId={daoId} address={p.metadata.update_guardian} />
+          </Grid>
+        ))}
+        {dao.data.type === "lambda" ? (
+          <CouncilSetup dao={dao as LambdaDAO} hasOpenAdoption={liveGuardianChanges.length > 0} />
+        ) : null}
       </Grid>
     )
   }
@@ -549,28 +592,56 @@ export const Guardian: React.FC = () => {
         <Typography color="textPrimary" style={{ marginTop: 20, marginBottom: 8, fontWeight: 500 }}>
           Propose a new member
         </Typography>
-        <Grid container alignItems="center" style={{ gap: 12 }}>
-          <AddressInput
-            value={newMember}
-            onChange={e => setNewMember(e.target.value.trim())}
-            placeholder="tz1..."
-            inputProps={{ "aria-label": "New member address" }}
-          />
-          <ActionButton
-            busy={busy("member", "Proposing...")}
-            disabled={isPending || validateAddress(newMember) !== 3 || daoCycle?.type !== "proposing"}
-            onClick={() =>
-              send(
-                "member",
-                "Proposing a new council member",
-                t => (dao as LambdaDAO).proposeCouncilSeats(council.data.token.contract, [newMember], t),
-                () => setNewMember("")
-              )
-            }
-          >
-            Propose Member
-          </ActionButton>
-        </Grid>
+        {hasSeatsHandler === false ? (
+          <Grid container alignItems="center" justifyContent="space-between" style={{ gap: 12 }}>
+            <Muted>
+              {liveSeatsHandler ? (
+                <>
+                  A proposal to let {dao.data.name} give out council seats is open:{" "}
+                  {proposalLink(liveSeatsHandler.id, `proposal ${toShortAddress(liveSeatsHandler.id)}`)}
+                </>
+              ) : (
+                `${dao.data.name} was created before guardian councils, so it cannot give out council seats yet. One proposal adds that ability.`
+              )}
+            </Muted>
+            {!liveSeatsHandler ? (
+              <ActionButton
+                busy={busy("seats-handler", "Proposing...")}
+                disabled={isPending || daoCycle?.type !== "proposing"}
+                onClick={() =>
+                  send("seats-handler", "Proposing to enable member proposals", t =>
+                    (dao as LambdaDAO).proposeSeatsHandler(t)
+                  )
+                }
+              >
+                Enable Member Proposals
+              </ActionButton>
+            ) : null}
+          </Grid>
+        ) : (
+          <Grid container alignItems="center" style={{ gap: 12 }}>
+            <AddressInput
+              value={newMember}
+              onChange={e => setNewMember(e.target.value.trim())}
+              placeholder="tz1..."
+              inputProps={{ "aria-label": "New member address" }}
+            />
+            <ActionButton
+              busy={busy("member", "Proposing...")}
+              disabled={isPending || validateAddress(newMember) !== 3 || daoCycle?.type !== "proposing"}
+              onClick={() =>
+                send(
+                  "member",
+                  "Proposing a new council member",
+                  t => (dao as LambdaDAO).proposeCouncilSeats(council.data.token.contract, [newMember], t),
+                  () => setNewMember("")
+                )
+              }
+            >
+              Propose Member
+            </ActionButton>
+          </Grid>
+        )}
       </Card>
     </Grid>
   )

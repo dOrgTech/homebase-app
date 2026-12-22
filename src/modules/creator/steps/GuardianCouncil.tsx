@@ -25,7 +25,7 @@ const AddLink = styled(Typography)(({ theme }) => ({
 
 const isValidAddress = (address: string) => validateAddress(address) === 3 || validateContractAddress(address) === 3
 
-const validate = (values: GuardianCouncilSettings) => {
+export const validateCouncil = (values: GuardianCouncilSettings) => {
   const errors: FormikErrors<GuardianCouncilSettings> & { memberList?: string } = {}
   const members = values.members.map(m => m.trim())
   const memberErrors = members.map((m, i) => {
@@ -209,7 +209,7 @@ export const GuardianCouncil: React.FC = () => {
           </DescriptionText>
         }
       />
-      <Formik enableReinitialize validate={validate} onSubmit={save} initialValues={initialValues}>
+      <Formik enableReinitialize validate={validateCouncil} onSubmit={save} initialValues={initialValues}>
         {({ submitForm, values, errors }) => (
           <Form style={{ width: "100%" }}>
             <CouncilForm submitForm={submitForm} values={values} errors={errors} />
