@@ -36,6 +36,7 @@ import { useDAOHoldings } from "services/contracts/baseDAO/hooks/useDAOHoldings"
 import { VoteDialog } from "../../components/VoteDialog"
 import { XTZTransferBadge } from "../../components/XTZTransferBadge"
 import { ProposalTransferBadge } from "modules/explorer/components/ProposalTransferBadge"
+import { GuardianCandidate } from "modules/explorer/components/GuardianCandidate"
 import { useUnstakeVotes } from "../../../../services/contracts/baseDAO/hooks/useUnstakeVotes"
 import { useTezos } from "../../../../services/beacon/hooks/useTezos"
 import { ProposalCodeEditorInput } from "modules/explorer/components/ProposalFormInput"
@@ -781,7 +782,10 @@ export const ProposalDetails: React.FC = () => {
                     <ProposalTransferBadge address={proposal.metadata.update_contract_delegate} label="New Delegate" />
                   )}
                   {proposal.metadata.update_guardian !== "" && (
-                    <ProposalTransferBadge address={proposal.metadata.update_guardian} label="Update Guardian" />
+                    <>
+                      <ProposalTransferBadge address={proposal.metadata.update_guardian} label="Update Guardian" />
+                      <GuardianCandidate daoId={daoId} address={proposal.metadata.update_guardian} />
+                    </>
                   )}
                   {list.map(({ key, value }, index) => (
                     <Grid key={index} item container alignItems="center" direction={isMobileSmall ? "column" : "row"}>
