@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react"
-import { Card, CardContent, Grid, styled, Typography, useMediaQuery, useTheme } from "@mui/material"
+import { Grid, styled, Typography, useMediaQuery, useTheme } from "@mui/material"
 import { ProposalFormContainer, ProposalFormDefaultValues } from "modules/explorer/components/ProposalForm"
 import { DAOHolding } from "services/bakingBad/tokenBalances"
 import { useDAOHoldings } from "services/contracts/baseDAO/hooks/useDAOHoldings"
@@ -16,72 +16,76 @@ import FilterAltIcon from "@mui/icons-material/FilterAlt"
 import { SearchInput } from "../../DAOList/components/Searchbar"
 import { TokensFilters } from ".."
 import { FilterTokenDialog } from "modules/explorer/components/FiltersTokensDialog"
+import { EmptyState } from "modules/explorer/components/EmptyState"
 
 const FiltersContainer = styled(Grid)({
   cursor: "pointer"
 })
 
-const TokenSymbol = styled(Typography)(({ theme }) => ({
-  color: theme.palette.secondary.main,
-  boxSizing: "border-box",
-  width: "min-content",
-  fontSize: 24
+const HeaderText = styled(Typography)({
+  fontSize: 13,
+  fontWeight: 500,
+  letterSpacing: 0.5,
+  textTransform: "uppercase",
+  opacity: 0.6
+})
+
+const TokenRow = styled(Grid)(({ theme }) => ({
+  background: theme.palette.primary.main,
+  borderRadius: 8,
+  padding: "16px 24px",
+  [theme.breakpoints.down("sm")]: {
+    padding: "16px"
+  }
 }))
+
+const Symbol = styled(Typography)(({ theme }) => ({
+  color: theme.palette.secondary.main,
+  fontSize: 18,
+  fontWeight: 500
+}))
+
+const Muted = styled(Typography)({
+  fontSize: 14,
+  fontWeight: 300,
+  opacity: 0.7
+})
+
+const Balance = styled(Typography)({
+  fontSize: 18,
+  fontWeight: 300
+})
 
 interface RowData {
   symbol: string
+  name: string
   address: string
   amount: string
 }
 
-const AddressText = styled(Typography)({
-  marginTop: 8
-})
-
-const TokenCard = styled(Card)(({ theme }) => ({
-  height: 200,
-  background: theme.palette.primary.main,
-  borderRadius: 8,
-  padding: "32px 36px"
-}))
-
-const CustomCardContent = styled(CardContent)({
-  padding: 0
-})
-
-const BalanceText = styled(Typography)(({ theme }) => ({
-  fontSize: 24,
-  fontWeight: 300,
-  marginBottom: 16,
-  [theme.breakpoints.down("lg")]: {
-    fontSize: "24px !important"
-  }
-}))
-
-const BalanceTitle = styled(Typography)(({ theme }) => ({
-  fontSize: 18,
-  [theme.breakpoints.down("lg")]: {
-    fontSize: "18px !important"
-  }
-}))
+// Whole amounts to 6 decimals; below 1, four significant digits so dust does not read as 0.
+const formatBalance = (balance: BigNumber) =>
+  balance.gte(1) || balance.isZero()
+    ? balance.dp(6, BigNumber.ROUND_DOWN).toFormat()
+    : balance.precision(4, BigNumber.ROUND_DOWN).toFormat()
 
 const createData = (daoHolding: DAOHolding): RowData => {
   return {
     symbol: daoHolding.token.symbol,
+    name: daoHolding.token.name,
     address: daoHolding.token.contract,
-    amount: daoHolding.balance.dp(10, 1).toString()
+    amount: formatBalance(daoHolding.balance)
   }
 }
 
-const titles = ["Token Balances", "Address", "Balance"] as const
+const ROWS_PER_PAGE = 10
 
 interface TableProps {
   rows: RowData[]
-  tezosBalance: BigNumber
   openXTZTransferModal: () => void
   openTokenTransferModal: (tokenAddress: string) => void
   shouldDisable: boolean
-  isMobileSmall: boolean
+  filtered: boolean
 }
 
 const BalancesList: React.FC<TableProps> = ({
@@ -89,86 +93,109 @@ const BalancesList: React.FC<TableProps> = ({
   openTokenTransferModal,
   openXTZTransferModal,
   shouldDisable,
-  isMobileSmall
+  filtered
 }) => {
+  const theme = useTheme()
+  const isPhone = useMediaQuery(theme.breakpoints.down("sm"))
   const [currentPage, setCurrentPage] = useState(0)
-  const [offset, setOffset] = useState(0)
-  const value = isMobileSmall ? 6 : 5
-  const [list, setList] = useState(rows)
 
-  useEffect(() => {
-    setList(rows)
-  }, [rows])
+  useEffect(() => setCurrentPage(0), [rows.length])
 
-  const handlePageClick = (event: { selected: number }) => {
-    if (rows) {
-      const newOffset = (event.selected * value) % rows.length
-      setOffset(newOffset)
-      setCurrentPage(event.selected)
-      window.scrollTo({ top: 0, behavior: "smooth" })
-    }
+  const pageCount = Math.ceil(rows.length / ROWS_PER_PAGE)
+  const pageRows = rows.slice(currentPage * ROWS_PER_PAGE, (currentPage + 1) * ROWS_PER_PAGE)
+
+  if (rows.length === 0) {
+    return <EmptyState message={filtered ? "No tokens match the applied filters" : "No tokens here yet"} small />
   }
 
-  const pageCount = Math.ceil(rows ? rows.length / value : 0)
+  const transferButton = (row: RowData) => (
+    <SmallButton
+      variant="contained"
+      color="secondary"
+      onClick={() => (row.symbol === "XTZ" ? openXTZTransferModal() : openTokenTransferModal(row.address))}
+      disabled={shouldDisable}
+    >
+      Transfer
+    </SmallButton>
+  )
+
+  const contract = (row: RowData) =>
+    row.symbol === "XTZ" ? (
+      <Muted color="textPrimary">Native tez</Muted>
+    ) : (
+      <Grid container alignItems="center" wrap="nowrap" style={{ width: "auto" }}>
+        <Muted color="textPrimary">{toShortAddress(row.address)}</Muted>
+        <CopyButton text={row.address} style={{ height: 15 }} />
+      </Grid>
+    )
+
   return (
-    <Grid container direction="row" spacing={2}>
-      {list && list.length > 0 ? (
-        <>
-          {list.slice(offset, offset + value).map((row, i) => (
-            <Grid key={`token-` + i} item xs={isMobileSmall ? 12 : 4}>
-              <TokenCard>
-                <CustomCardContent>
-                  <TokenSymbol>{row.symbol}</TokenSymbol>
-                  <Grid
-                    container
-                    item
-                    direction="row"
-                    alignItems="center"
-                    style={row.symbol === "XTZ" ? { visibility: "hidden" } : {}}
-                  >
-                    <AddressText variant="subtitle2">{toShortAddress(row.address)}</AddressText>
-                    <CopyButton text={row.address} style={{ height: 15 }}></CopyButton>
-                  </Grid>
-                  <BalanceTitle color="secondary" style={{ marginTop: 16 }}>
-                    Balance
-                  </BalanceTitle>
-                  <BalanceText>{row.amount}</BalanceText>
-                  <Grid container item direction="row" alignItems="center" justifyContent="center">
-                    <SmallButton
-                      variant="contained"
-                      color="secondary"
-                      onClick={() =>
-                        row.symbol === "XTZ" ? openXTZTransferModal() : openTokenTransferModal(row.address)
-                      }
-                      disabled={shouldDisable}
-                    >
-                      Transfer
-                    </SmallButton>
-                  </Grid>
-                </CustomCardContent>
-              </TokenCard>
-            </Grid>
-          ))}
-          <Grid container direction="row" justifyContent="flex-end">
-            <ReactPaginate
-              previousLabel={"<"}
-              breakLabel="..."
-              nextLabel=">"
-              onPageChange={handlePageClick}
-              pageRangeDisplayed={2}
-              pageCount={pageCount}
-              renderOnZeroPageCount={null}
-              containerClassName={"pagination"}
-              activeClassName={"active"}
-              forcePage={currentPage}
-              nextClassName="nextButton"
-              previousClassName="nextButton"
-            />
+    <Grid container direction="column" style={{ gap: 8 }}>
+      {isPhone ? null : (
+        <Grid container style={{ padding: "0 24px 4px" }} alignItems="center">
+          <Grid item xs={4}>
+            <HeaderText color="textPrimary">Token</HeaderText>
           </Grid>
-        </>
-      ) : (
-        <Typography color="textPrimary">No items</Typography>
+          <Grid item xs={3}>
+            <HeaderText color="textPrimary">Contract</HeaderText>
+          </Grid>
+          <Grid item xs={3} style={{ textAlign: "right" }}>
+            <HeaderText color="textPrimary">Balance</HeaderText>
+          </Grid>
+          <Grid item xs={2} />
+        </Grid>
       )}
+      {pageRows.map(row =>
+        isPhone ? (
+          <TokenRow key={row.symbol + row.address} container direction="column" style={{ gap: 8 }}>
+            <Grid container justifyContent="space-between" alignItems="flex-start" wrap="nowrap" style={{ gap: 12 }}>
+              <div>
+                <Symbol>{row.symbol}</Symbol>
+                {row.name && row.name !== row.symbol ? <Muted color="textPrimary">{row.name}</Muted> : null}
+              </div>
+              <Balance color="textPrimary">{row.amount}</Balance>
+            </Grid>
+            <Grid container justifyContent="space-between" alignItems="center" wrap="nowrap" style={{ gap: 12 }}>
+              {contract(row)}
+              {transferButton(row)}
+            </Grid>
+          </TokenRow>
+        ) : (
+          <TokenRow key={row.symbol + row.address} container alignItems="center">
+            <Grid item xs={4}>
+              <Symbol>{row.symbol}</Symbol>
+              {row.name && row.name !== row.symbol ? <Muted color="textPrimary">{row.name}</Muted> : null}
+            </Grid>
+            <Grid item xs={3}>
+              {contract(row)}
+            </Grid>
+            <Grid item xs={3} style={{ textAlign: "right" }}>
+              <Balance color="textPrimary">{row.amount}</Balance>
+            </Grid>
+            <Grid item xs={2} style={{ textAlign: "right" }}>
+              {transferButton(row)}
+            </Grid>
+          </TokenRow>
+        )
+      )}
+      {pageCount > 1 ? (
+        <Grid container direction="row" justifyContent="flex-end" style={{ marginTop: 16 }}>
+          <ReactPaginate
+            previousLabel={"<"}
+            breakLabel="..."
+            nextLabel=">"
+            onPageChange={({ selected }) => setCurrentPage(selected)}
+            pageRangeDisplayed={2}
+            pageCount={pageCount}
+            renderOnZeroPageCount={null}
+            containerClassName={"pagination"}
+            activeClassName={"active"}
+            forcePage={currentPage}
+            nextClassName="nextButton"
+            previousClassName="nextButton"
+          />
+        </Grid>
+      ) : null}
     </Grid>
   )
 }
@@ -260,7 +287,8 @@ export const BalancesTable: React.FC = () => {
     if (!tokenHoldings) {
       return []
     }
-    let holdings = tokenHoldings.slice()
+    // TzKT keeps listing tokens the DAO once held; an empty balance is not part of the treasury.
+    let holdings = tokenHoldings.filter(holding => holding.balance.gt(0))
     const xtz: DAOHolding = {
       token: {
         symbol: "XTZ",
@@ -283,7 +311,9 @@ export const BalancesTable: React.FC = () => {
 
     if (searchText) {
       holdings = holdings.filter(
-        holding => holding.token && holding.token.name.toLowerCase().includes(searchText.toLowerCase())
+        holding =>
+          holding.token &&
+          [holding.token.name, holding.token.symbol].some(t => t?.toLowerCase().includes(searchText.toLowerCase()))
       )
     }
 
@@ -294,6 +324,9 @@ export const BalancesTable: React.FC = () => {
     <>
       <Grid item>
         <Grid container style={{ marginBottom: 32 }} direction="row" justifyContent="space-between">
+          <Grid item xs={isSmall ? 6 : 4}>
+            <SearchInput search={filterByName} />
+          </Grid>
           <FiltersContainer
             onClick={() => setOpenFiltersDialog(true)}
             xs={isSmall ? 6 : 2}
@@ -301,21 +334,18 @@ export const BalancesTable: React.FC = () => {
             container
             direction="row"
             alignItems="center"
+            justifyContent="flex-end"
           >
             <FilterAltIcon style={{ color: theme.palette.secondary.main, marginRight: 6 }} fontSize="small" />
             <Typography color="secondary">Filter & Sort</Typography>
           </FiltersContainer>
-          <Grid item xs={isSmall ? 6 : 4}>
-            <SearchInput search={filterByName} />
-          </Grid>
         </Grid>
         <BalancesList
           rows={rows}
-          tezosBalance={tezosBalance || new BigNumber(0)}
           openTokenTransferModal={onOpenTokenTransferModal}
           openXTZTransferModal={onOpenXTZTransferModal}
           shouldDisable={shouldDisable}
-          isMobileSmall={isSmall}
+          filtered={!!searchText || !!filters}
         />
       </Grid>
 

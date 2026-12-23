@@ -248,8 +248,10 @@ export const ProgressContainer = styled(Grid)(({ theme }) => ({
   background: "#2F3438",
   display: "grid",
   borderRadius: 8,
-  maxHeight: 480,
+  // Fits its steps; a fixed height let the last steps spill out of the panel
+  height: "fit-content",
   paddingTop: 20,
+  paddingBottom: 20,
   position: "sticky",
   top: 125
 }))

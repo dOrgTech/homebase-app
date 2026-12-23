@@ -21,7 +21,8 @@ test.describe("Tezos", () => {
 
   test("DAO overview loads from the indexer", async ({ page }) => {
     await open(page, `/explorer/dao/${TEZOS_DAO}/overview`, "mainnet")
-    await expect(page.getByText("Humanitez", { exact: true })).toBeVisible()
+    // The DAO's name; its treasury token is also called Humanitez, further down the page.
+    await expect(page.getByText("Humanitez", { exact: true }).first()).toBeVisible()
     await expect(page.getByText("Voting Addresses")).toBeVisible()
     await expect(page.getByText("Current Cycle")).toBeVisible()
   })
@@ -68,6 +69,7 @@ test.describe("Etherlink", () => {
     await page.getByText("topilu", { exact: true }).click()
     await expect(page).toHaveURL(new RegExp(`/proposal/${ETHERLINK_PROPOSAL}$`))
     await expect(page.getByText("editRegistry(string,string)", { exact: false })).toBeVisible()
-    await expect(page.getByText("Quorum Not Met")).toBeVisible()
+    await expect(page.getByText("Quorum", { exact: true })).toBeVisible()
+    await expect(page.getByText("Not met", { exact: true })).toBeVisible()
   })
 })

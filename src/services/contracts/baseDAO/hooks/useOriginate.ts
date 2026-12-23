@@ -4,7 +4,9 @@ import { useState } from "react"
 import { ContractAbstraction, ContractProvider, TezosToolkit, Wallet } from "@taquito/taquito"
 import { useMutation, useQueryClient } from "@tanstack/react-query"
 
-import { deployMetadataCarrier } from "services/contracts/metadataCarrier/deploy"
+import { MetadataDeploymentResult, deployMetadataCarrier } from "services/contracts/metadataCarrier/deploy"
+import { deployCarrierWithCouncil } from "services/contracts/multisig/deploy"
+import { confirmApplied } from "services/contracts/utils"
 import { useTezos } from "services/beacon/hooks/useTezos"
 import { BaseDAO } from ".."
 import { getDAO } from "services/services/dao/services"
@@ -77,14 +79,16 @@ export const useOriginate = (template: DAOTemplate) => {
   const signer = etherlink.signer
 
   const result = useMutation<ContractAbstraction<ContractProvider | Wallet>, Error, OriginateParams>({
-    mutationFn: async ({ metadataParams, params }) => {
+    mutationFn: async ({ metadataParams, params: creatorParams }) => {
+      let params = creatorParams
+      const withCouncil = template === "lambda" && (params.orgSettings.guardianMode || "council") === "council"
       const updatedStates = INITIAL_STATES
 
       if (network.startsWith("etherlink")) {
         console.log("Deploying on Etherlink")
       }
       updatedStates[0] = {
-        activeText: "Deploying Metadata Carrier Contract",
+        activeText: withCouncil ? "Creating the guardian council" : "Deploying Metadata Carrier Contract",
         completedText: ""
       }
 
@@ -97,11 +101,24 @@ export const useOriginate = (template: DAOTemplate) => {
         daoType: params.template
       })
 
-      const metadata = await deployMetadataCarrier({
-        ...metadataParams,
-        tezos,
-        connect
-      })
+      let metadata: MetadataDeploymentResult | undefined
+      if (withCouncil) {
+        // The council is created first, together with the metadata contract, so the DAO starts with it as guardian.
+        const { members, approvals } = params.guardianCouncil || { members: [], approvals: 0 }
+        const { carrier, councilAddress } = await deployCarrierWithCouncil(
+          metadataParams,
+          { members, approvals },
+          tezos
+        )
+        metadata = carrier
+        params = { ...params, orgSettings: { ...params.orgSettings, guardian: councilAddress } }
+      } else {
+        metadata = await deployMetadataCarrier({
+          ...metadataParams,
+          tezos,
+          connect
+        })
+      }
 
       if (!metadata) {
         throw new Error(`Could not deploy ${template}DAO because MetadataCarrier contract deployment failed`)
@@ -109,7 +126,9 @@ export const useOriginate = (template: DAOTemplate) => {
 
       updatedStates[0] = {
         ...updatedStates[0],
-        completedText: `Deployed Metadata Carrier with address "${metadata.deployAddress}" and key "${metadata.keyName}"`
+        completedText: withCouncil
+          ? `Created the guardian council ${params.orgSettings.guardian}`
+          : `Deployed Metadata Carrier with address "${metadata.deployAddress}" and key "${metadata.keyName}"`
       }
 
       updatedStates[1] = {
@@ -154,6 +173,7 @@ export const useOriginate = (template: DAOTemplate) => {
       if (!tx) {
         throw new Error(`Error transferring ownership of ${template}DAO to itself`)
       }
+      await confirmApplied(tx)
 
       updatedStates[2] = {
         ...updatedStates[2],
@@ -183,12 +203,12 @@ export const useOriginate = (template: DAOTemplate) => {
       const indexed = await waitForIndexation(contract.address)
 
       updatedStates[4] = {
-        activeText: `Deployling Lite DAO`,
+        activeText: `Setting up the Lite DAO for off-chain polls`,
         completedText: ""
       }
 
       setActiveState(4)
-      setStates(updatedStates)
+      setStates([...updatedStates])
 
       if (wallet) {
         const values = {
@@ -216,24 +236,22 @@ export const useOriginate = (template: DAOTemplate) => {
           throw new Error(data.message)
         }
 
-        updatedStates[4] = {
-          activeText: "",
-          completedText: "Successfully deployed Lite DAO"
-        }
-
-        setActiveState(5)
-        setStates(updatedStates)
-
-        updatedStates[5] = {
-          ...updatedStates[5],
-          completedText: indexed
-            ? `Deployed ${metadataParams.metadata.unfrozenToken.name} successfully`
-            : `Deployed ${metadataParams.metadata.unfrozenToken.name} successfully, but metadata has not been indexed yet. This usually takes a few minutes, your DAO page may not be available yet.`
-        }
-
-        setActiveState(6)
-        setStates(updatedStates)
+        updatedStates[4] = { activeText: "", completedText: "Set up the Lite DAO" }
+      } else {
+        // Only without a browser wallet (local sandbox): the Lite DAO needs a wallet signature.
+        updatedStates[4] = { activeText: "", completedText: "Skipped the Lite DAO: no wallet to sign it" }
       }
+
+      // The last step always completes, so the page only offers the DAO once every step is done.
+      updatedStates[5] = {
+        activeText: "",
+        completedText: indexed
+          ? `Deployed ${metadataParams.metadata.unfrozenToken.name} successfully`
+          : `Deployed ${metadataParams.metadata.unfrozenToken.name} successfully, but metadata has not been indexed yet. This usually takes a few minutes, your DAO page may not be available yet.`
+      }
+
+      setActiveState(6)
+      setStates([...updatedStates])
 
       AnalyticsService.track("Completed DAO indexation", {
         daoName: params.orgSettings.name,

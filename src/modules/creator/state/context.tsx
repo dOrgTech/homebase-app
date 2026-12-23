@@ -15,7 +15,12 @@ const LOCAL_STORAGE_KEY = "creatorParams"
 
 export const INITIAL_MIGRATION_STATE: MigrationParams = {
   template: "lambda",
+  guardianCouncil: {
+    members: [],
+    approvals: 2
+  },
   orgSettings: {
+    guardianMode: "council",
     name: "",
     symbol: "",
     description: "",
@@ -141,6 +146,14 @@ export const reducer = (state: CreatorState, action: CreatorAction): CreatorStat
         }
       }
       return state
+    case ActionTypes.UPDATE_GUARDIAN_COUNCIL:
+      return {
+        ...state,
+        data: {
+          ...state.data,
+          guardianCouncil: action.council
+        }
+      }
     case ActionTypes.CLEAR_CACHE:
       window.localStorage.removeItem(LOCAL_STORAGE_KEY)
       window.localStorage.removeItem("creator-started")

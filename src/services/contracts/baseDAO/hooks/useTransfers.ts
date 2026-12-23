@@ -33,7 +33,7 @@ export const useTransfers = (contractAddress: string) => {
   const { network } = useTezos()
 
   const result = useQuery<TransferWithBN[], Error>({
-    queryKey: ["transfers", contractAddress],
+    queryKey: ["transfers", contractAddress, network],
     queryFn: async () => {
       const tokenTransfersDTO = await getDAOTransfers((dao as BaseDAO).data.address, network)
 

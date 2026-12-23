@@ -4,7 +4,7 @@ import ReactHtmlParser from "react-html-parser"
 import { sanitizeHtml } from "services/utils/sanitizeHtml"
 import { BigNumber } from "bignumber.js"
 import ProgressBar from "react-customizable-progressbar"
-import { StatusBadge, statusColors } from "modules/explorer/components/StatusBadge"
+import { Badge, StatusBadge, statusColors } from "modules/explorer/components/StatusBadge"
 import { UserBadge } from "modules/explorer/components/UserBadge"
 import { VotersProgress } from "modules/explorer/components/VotersProgress"
 import { useCanDropProposal } from "modules/explorer/hooks/useCanDropProposal"
@@ -13,12 +13,13 @@ import { useParams } from "react-router"
 import { useAgoraTopic } from "services/agora/hooks/useTopic"
 import { BaseDAO } from "services/contracts/baseDAO"
 import { useDropProposal } from "services/contracts/baseDAO/hooks/useDropProposal"
+import { useGuardianVetoes } from "services/services/dao/hooks/useGuardianCouncil"
 import { parseUnits, toShortAddress } from "services/contracts/utils"
 import { useDAO } from "services/services/dao/hooks/useDAO"
 import { useProposal } from "services/services/dao/hooks/useProposal"
 import { ContentContainer } from "../../components/ContentContainer"
 import { useDAOID } from "../DAO/router"
-import { useVotesStats } from "modules/explorer/hooks/useVotesStats"
+import { getRelativeVotePercentage } from "modules/explorer/hooks/useVotesStats"
 import { formatNumber } from "modules/explorer/utils/FormatNumber"
 import { HighlightedBadge } from "modules/explorer/components/styled/HighlightedBadge"
 import { InfoIcon } from "modules/explorer/components/styled/InfoIcon"
@@ -34,12 +35,14 @@ import { useDAOHoldings } from "services/contracts/baseDAO/hooks/useDAOHoldings"
 import { VoteDialog } from "../../components/VoteDialog"
 import { XTZTransferBadge } from "../../components/XTZTransferBadge"
 import { ProposalTransferBadge } from "modules/explorer/components/ProposalTransferBadge"
+import { GuardianCandidate } from "modules/explorer/components/GuardianCandidate"
 import { useUnstakeVotes } from "../../../../services/contracts/baseDAO/hooks/useUnstakeVotes"
 import { useTezos } from "../../../../services/beacon/hooks/useTezos"
 import { ProposalCodeEditorInput } from "modules/explorer/components/ProposalFormInput"
 import Prism, { highlight } from "prismjs"
 import { CodeCollapse } from "modules/explorer/components/CodeCollapse"
 import dayjs from "dayjs"
+import DeleteOutlineIcon from "@mui/icons-material/DeleteOutline"
 import ThumbUpIcon from "@mui/icons-material/ThumbUp"
 import ThumbDownIcon from "@mui/icons-material/ThumbDown"
 import { getStatusDate } from "services/utils/utils"
@@ -71,8 +74,13 @@ const ContainerTitle = styled(Typography)({
   fontWeight: 600
 })
 
+const PillText = styled(Typography)({
+  fontWeight: 500,
+  fontSize: 15
+})
+
 const HistoryItem = styled(Grid)(({ theme }: { theme: Theme }) => ({
-  marginTop: 8,
+  marginTop: 12,
   paddingBottom: 4,
   display: "flex",
   height: "auto",
@@ -106,6 +114,23 @@ const DetailsText = styled(Typography)({
   wordBreak: "break-all"
 })
 
+// Dropping is a secondary action: outlined, so the vote button stays the only accent on the page.
+const DropButton = styled(Button)({
+  "height": 40,
+  "padding": "0 16px",
+  "borderRadius": 8,
+  "border": "1px solid #fff",
+  "color": "#fff",
+  "fontSize": 15,
+  "fontWeight": 400,
+  "textTransform": "none",
+  "whiteSpace": "nowrap",
+  "&:hover": {
+    border: "1px solid #fff",
+    backgroundColor: "rgba(255, 255, 255, 0.08)"
+  }
+})
+
 const VoteButton = styled(Button)(({ favor }: { favor: boolean }) => ({
   backgroundColor: favor ? "#3FE888" : "#FF486E",
   borderRadius: 8
@@ -129,12 +154,6 @@ const DescriptionText = styled(Typography)(({ theme }: { theme: Theme }) => ({
   color: theme.palette.primary.light,
   fontWeight: 300
 }))
-
-const HistoryKey = styled(Typography)({
-  fontSize: 18,
-  fontWeight: 500,
-  textTransform: "capitalize"
-})
 
 const HistoryValue = styled(Typography)({
   fontSize: 18,
@@ -169,6 +188,13 @@ const proposalKindLabel = (proposal: Proposal | undefined): string => {
   if (lambdaType === "add_handler") return "Add Function Proposal"
   if (lambdaType === "remove_handler") return "Remove Function Proposal"
   if (lambdaType === "execute_handler") {
+    if (lambdaHandler?.handler_name === "transfer_proposal") {
+      // Lambda DAOs send registry edits through the transfer handler.
+      const { transfers, list } = proposal.metadata
+      if (list.length && transfers.length) return "Transfer and Registry Proposal"
+      if (list.length) return "Registry Proposal"
+      return "Transfer Proposal"
+    }
     return lambdaHandler?.handler_name === "aci_executor" ? "Contract Call Proposal" : "Execute Function Proposal"
   }
   return "Proposal"
@@ -186,6 +212,8 @@ export const ProposalDetails: React.FC = () => {
   const theme = useTheme<Theme>()
   const { data: proposal } = useProposal(daoId, proposalId)
   const { data: dao, cycleInfo } = useDAO(daoId)
+  const { data: guardianVetoes } = useGuardianVetoes(daoId)
+  const vetoed = !!guardianVetoes?.vetoes.some(v => v.key === proposalId)
   const isMobileSmall = useMediaQuery(theme.breakpoints.down("lg"))
   const { mutate: dropProposal } = useDropProposal()
   const { data: holdings } = useDAOHoldings(daoId)
@@ -220,11 +248,10 @@ export const ProposalDetails: React.FC = () => {
     })
   }, [dao, mutateUnstake, proposalId])
 
-  const { votesQuorumPercentage } = useVotesStats({
-    upVotes: proposal?.upVotes || new BigNumber(0),
-    downVotes: proposal?.downVotes || new BigNumber(0),
-    quorumThreshold
-  })
+  // The contract checks quorum on every vote cast, for and against together.
+  const turnout = (proposal?.upVotes || new BigNumber(0)).plus(proposal?.downVotes || new BigNumber(0))
+  const quorumPercentage = getRelativeVotePercentage(turnout, quorumThreshold)
+  const quorumMet = !!proposal && turnout.gte(quorumThreshold)
 
   useEffect(() => {
     const findEndDate = async () => {
@@ -340,13 +367,34 @@ export const ProposalDetails: React.FC = () => {
         <Grid item container>
           <Grid container direction="column" style={{ gap: 18 }}>
             <Grid item container style={{ gap: 21 }}>
-              <Grid item>
+              <Grid
+                item
+                container
+                alignItems="center"
+                justifyContent={isMobileSmall ? "center" : "flex-start"}
+                style={{ gap: 16 }}
+              >
                 <TitleText variant="h3" color="textPrimary" align={isMobileSmall ? "center" : "left"}>
                   {agoraPost ? agoraPost.title : `Proposal ${toShortAddress(proposal?.id || "")}`}
                 </TitleText>
+                {canDropProposal ? (
+                  <Tooltip
+                    describeChild
+                    placement="bottom"
+                    title="The proposer may drop a proposal at any time, and anyone may drop it once it has expired. A guardian contract may also drop it."
+                  >
+                    <DropButton
+                      variant="outlined"
+                      onClick={onDropProposal}
+                      startIcon={<DeleteOutlineIcon style={{ color: "inherit" }} />}
+                    >
+                      Drop Proposal
+                    </DropButton>
+                  </Tooltip>
+                ) : null}
               </Grid>
               <Grid container alignItems="center" justifyContent="space-between">
-                <Grid item container direction="row" alignItems="center" xs={12} md={8}>
+                <Grid item container direction="row" alignItems="center" xs={12}>
                   <DescriptionText variant="body1">{proposalKindLabel(proposal)} • Created by</DescriptionText>
                   <Grid style={{ marginLeft: 8 }}>
                     {proposal && cycleInfo && (
@@ -357,17 +405,6 @@ export const ProposalDetails: React.FC = () => {
                       />
                     )}
                   </Grid>
-                </Grid>
-                <Grid item xs={12} md={4} style={{ textAlign: isMobileSmall ? "center" : "right", paddingTop: "15px" }}>
-                  <Button variant="contained" color="secondary" disabled={!canDropProposal} onClick={onDropProposal}>
-                    Drop Proposal
-                  </Button>
-                  <Tooltip
-                    placement="bottom"
-                    title="The proposer may drop a proposal at any time, and anyone may drop it once it has expired. A guardian contract may also drop it."
-                  >
-                    <InfoIcon color="secondary" />
-                  </Tooltip>
                 </Grid>
               </Grid>
               {/* <Grid>
@@ -414,6 +451,11 @@ export const ProposalDetails: React.FC = () => {
                       {" "}
                       <StatusBadge status={status} />{" "}
                     </Grid>
+                    {vetoed && (
+                      <Grid item>
+                        <DescriptionText color="secondary">Vetoed by the guardian</DescriptionText>
+                      </Grid>
+                    )}
 
                     <Grid item>
                       <DescriptionText>
@@ -584,32 +626,45 @@ export const ProposalDetails: React.FC = () => {
         <Grid item container direction="row" spacing={4}>
           {/* Quorum */}
           <Grid item xs={isMobileSmall ? 12 : 4} container>
-            <Container item xs>
-              <ContainerTitle color="textPrimary">Quorum</ContainerTitle>
-              <Grid
-                container
-                direction="column"
-                justifyContent={isMobileSmall ? "flex-start" : "center"}
-                style={{ height: "100%" }}
-                alignItems="center"
-                wrap="nowrap"
-              >
-                <Grid item>
-                  <ProgressBar
-                    progress={proposal ? votesQuorumPercentage.toNumber() : 0}
-                    radius={70}
-                    strokeWidth={7}
-                    strokeColor="#81FEB7"
-                    trackStrokeWidth={4}
-                    trackStrokeColor={theme.palette.primary.light}
-                  >
-                    <div className="indicator">
-                      <ProgressText textcolor="#81FEB7">
-                        {proposal ? `${formatNumber(votesQuorumPercentage)}%` : "-"}
-                      </ProgressText>
-                    </div>
-                  </ProgressBar>
+            <Container item xs style={{ display: "flex", flexDirection: "column" }}>
+              <Grid container justifyContent="space-between" alignItems="center" style={{ gap: 12 }}>
+                <ContainerTitle color="textPrimary">Quorum</ContainerTitle>
+                {proposal ? (
+                  <Badge status={quorumMet ? ProposalStatus.PASSED : ProposalStatus.NO_QUORUM}>
+                    <PillText>{quorumMet ? "Met" : "Not met"}</PillText>
+                  </Badge>
+                ) : null}
+              </Grid>
+              {proposal ? (
+                <Grid container direction="column" style={{ marginTop: 12, gap: 4 }}>
+                  {[
+                    ["Turnout", turnout],
+                    ["Needed", quorumThreshold]
+                  ].map(([label, amount]) => (
+                    <HistoryValue key={label as string} color="textPrimary" variant="subtitle2">
+                      {label as string}{" "}
+                      <span style={{ color: theme.palette.secondary.main }}>
+                        {formatNumber(amount as BigNumber)} {dao?.data.token.symbol}
+                      </span>
+                    </HistoryValue>
+                  ))}
                 </Grid>
+              ) : null}
+              <Grid container justifyContent="center" alignItems="center" style={{ flex: 1, paddingTop: 24 }}>
+                <ProgressBar
+                  progress={proposal ? quorumPercentage.toNumber() : 0}
+                  radius={70}
+                  strokeWidth={7}
+                  strokeColor="#81FEB7"
+                  trackStrokeWidth={4}
+                  trackStrokeColor={theme.palette.primary.light}
+                >
+                  <div className="indicator">
+                    <ProgressText textcolor="#81FEB7">
+                      {proposal ? `${formatNumber(quorumPercentage)}%` : "-"}
+                    </ProgressText>
+                  </div>
+                </ProgressBar>
               </Grid>
             </Container>
           </Grid>
@@ -633,10 +688,10 @@ export const ProposalDetails: React.FC = () => {
                       xs={12}
                       style={{ gap: 8 }}
                     >
-                      <Grid item xs={5}>
-                        <HistoryKey color="textPrimary">{item.status}</HistoryKey>
+                      <Grid item>
+                        <StatusBadge status={item.status} />
                       </Grid>
-                      <Grid item xs={5}>
+                      <Grid item>
                         <HistoryValue align="right" color="textPrimary" variant="subtitle2">
                           {dayjs(item.date).format("LLL")}
                         </HistoryValue>
@@ -677,20 +732,22 @@ export const ProposalDetails: React.FC = () => {
             <Grid item container style={{ gap: 25 }}>
               {proposal ? (
                 <>
-                  {(proposal as LambdaProposal).metadata.lambdaType === "execute_handler" && (
-                    <Grid item container alignItems="center" direction={isMobileSmall ? "column" : "row"}>
-                      <HighlightedBadge justifyContent="center" alignItems="center" direction="row" container>
-                        <Grid item container direction="row">
-                          <DetailsText variant="body1" color="textPrimary">
-                            Execute Function{" "}
-                          </DetailsText>
-                          <ValueText variant="body1" color="secondary" display={"inline"}>
-                            {_.startCase((proposal as LambdaProposal).metadata.lambdaHandler.handler_name)}
-                          </ValueText>{" "}
-                        </Grid>
-                      </HighlightedBadge>
-                    </Grid>
-                  )}
+                  {/* Transfers and registry edits get their own badges; the handler name would only repeat them. */}
+                  {(proposal as LambdaProposal).metadata.lambdaType === "execute_handler" &&
+                    (proposal as LambdaProposal).metadata.lambdaHandler?.handler_name !== "transfer_proposal" && (
+                      <Grid item container alignItems="center" direction={isMobileSmall ? "column" : "row"}>
+                        <HighlightedBadge justifyContent="center" alignItems="center" direction="row" container>
+                          <Grid item container direction="row">
+                            <DetailsText variant="body1" color="textPrimary">
+                              Execute Function{" "}
+                            </DetailsText>
+                            <ValueText variant="body1" color="secondary" display={"inline"}>
+                              {_.startCase((proposal as LambdaProposal).metadata.lambdaHandler.handler_name)}
+                            </ValueText>{" "}
+                          </Grid>
+                        </HighlightedBadge>
+                      </Grid>
+                    )}
                   {proposal.metadata.config.map(({ key, value }, index) => (
                     <Grid key={index} item container alignItems="center" direction={isMobileSmall ? "column" : "row"}>
                       <HighlightedBadge justifyContent="center" alignItems="center" direction="row" container>
@@ -713,14 +770,23 @@ export const ProposalDetails: React.FC = () => {
                     <ProposalTransferBadge address={proposal.metadata.update_contract_delegate} label="New Delegate" />
                   )}
                   {proposal.metadata.update_guardian !== "" && (
-                    <ProposalTransferBadge address={proposal.metadata.update_guardian} label="Update Guardian" />
+                    <>
+                      <ProposalTransferBadge address={proposal.metadata.update_guardian} label="Update Guardian" />
+                      <GuardianCandidate daoId={daoId} address={proposal.metadata.update_guardian} />
+                    </>
                   )}
                   {list.map(({ key, value }, index) => (
                     <Grid key={index} item container alignItems="center" direction={isMobileSmall ? "column" : "row"}>
                       <HighlightedBadge justifyContent="center" alignItems="center" direction="row" container>
                         <Grid item>
                           <DetailsText variant="body1" color="textPrimary">
-                            Set &quot;{key}&quot; to &quot;{value}&quot;
+                            {value === null ? (
+                              <>Remove &quot;{key}&quot;</>
+                            ) : (
+                              <>
+                                Set &quot;{key}&quot; to &quot;{value}&quot;
+                              </>
+                            )}
                           </DetailsText>
                         </Grid>
                       </HighlightedBadge>

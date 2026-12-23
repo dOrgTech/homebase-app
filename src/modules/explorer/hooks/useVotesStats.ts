@@ -34,7 +34,14 @@ export const useVotesStats = ({ quorumThreshold, upVotes, downVotes }: Props) =>
   }, [quorumThreshold, upVotes, downVotes])
 }
 
-const getRelativeVotePercentage = (votes: BigNumber, quorumOrSum: BigNumber) => {
-  const result = quorumOrSum ? votes.multipliedBy(100).div(quorumOrSum) : new BigNumber(0)
+// A BigNumber zero is truthy, so the old check let 0 / 0 through: NaN, which a progress bar draws as full.
+export const getRelativeVotePercentage = (votes: BigNumber, quorumOrSum: BigNumber) => {
+  if (!quorumOrSum || !quorumOrSum.isFinite() || quorumOrSum.isZero()) {
+    return new BigNumber(0)
+  }
+  const result = votes.multipliedBy(100).div(quorumOrSum)
+  if (result.isNaN()) {
+    return new BigNumber(0)
+  }
   return result.isGreaterThan(100) ? new BigNumber(100) : result
 }

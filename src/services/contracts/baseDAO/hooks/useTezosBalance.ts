@@ -7,10 +7,10 @@ import { mutezToXtz } from "services/contracts/utils"
 
 export const useTezosBalance = (contractAddress: string) => {
   const { data: dao } = useDAO(contractAddress)
-  const { tezos } = useTezos()
+  const { tezos, network } = useTezos()
 
   const result = useQuery<BigNumber, Error>({
-    queryKey: ["tezosBalance", contractAddress],
+    queryKey: ["tezosBalance", contractAddress, network],
     queryFn: async () => {
       const balance = await tezos.tz.getBalance((dao as BaseDAO).data.address)
       return mutezToXtz(new BigNumber(balance.toString()))

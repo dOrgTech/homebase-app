@@ -17,6 +17,7 @@ import configuration_type_michelson from "./lambdaDAO/michelson/supported_lambda
 import proposelambda from "./lambdaDAO/michelson/proposelambda"
 import { getNetworkHead } from "services/bakingBad/stats"
 import { BURN_ADDRESS } from "./addresses"
+import { storageLimitsWithMargin } from "./storageMargin"
 
 interface DeployParams {
   params: MigrationParams
@@ -220,40 +221,24 @@ export abstract class BaseDAO {
   public freeze = async (amount: BigNumber, tezos: TezosToolkit) => {
     const daoContract = await getContract(tezos, this.data.address)
     const govTokenContract = await getContract(tezos, this.data.token.contract)
-    const tokenMetadata = this.data.token
-    const batch = await tezos.wallet
-      .batch()
-      .withContractCall(
-        govTokenContract.methodsObject.update_operators([
-          {
-            add_operator: {
-              owner: await tezos.wallet.pkh(),
-              operator: this.data.address,
-              token_id: this.data.token.token_id
-            }
-          }
-        ])
-      )
-      .withContractCall(daoContract.methodsObject.freeze(formatUnits(amount, tokenMetadata.decimals).toString()))
-      .withContractCall(
-        govTokenContract.methodsObject.update_operators([
-          {
-            remove_operator: {
-              owner: await tezos.wallet.pkh(),
-              operator: this.data.address,
-              token_id: this.data.token.token_id
-            }
-          }
-        ])
-      )
-
+    const owner = await tezos.wallet.pkh()
+    const operator = { owner, operator: this.data.address, token_id: this.data.token.token_id }
+    const calls = [
+      govTokenContract.methodsObject.update_operators([{ add_operator: operator }]),
+      daoContract.methodsObject.freeze(formatUnits(amount, this.data.token.decimals).toString()),
+      govTokenContract.methodsObject.update_operators([{ remove_operator: operator }])
+    ]
+    const limits = await storageLimitsWithMargin(tezos, calls)
+    const batch = tezos.wallet.batch()
+    calls.forEach((call, i) => batch.withContractCall(call, limits ? { storageLimit: limits[i] } : undefined))
     return await batch.send()
   }
 
   public unfreeze = async (amount: BigNumber, tezos: TezosToolkit) => {
     const contract = await getContract(tezos, this.data.address)
-
-    return await contract.methodsObject.unfreeze(formatUnits(amount, this.data.token.decimals).toString()).send()
+    const call = contract.methodsObject.unfreeze(formatUnits(amount, this.data.token.decimals).toString())
+    const limits = await storageLimitsWithMargin(tezos, [call])
+    return await call.send(limits ? { storageLimit: limits[0] } : undefined)
   }
 
   public unstakeVotes = async (proposalId: string, tezos: TezosToolkit) => {

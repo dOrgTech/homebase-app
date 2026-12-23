@@ -5,7 +5,7 @@ import { code } from "services/contracts/metadataCarrier/code"
 import { setMetadataJSON } from "services/contracts/metadataCarrier/metadata"
 import { MetadataCarrierParameters, MetadataParams } from "services/contracts/metadataCarrier/types"
 
-const setMetadataMap = (keyName: string, metadata: MetadataParams) => {
+export const setMetadataMap = (keyName: string, metadata: MetadataParams) => {
   const map = new MichelsonMap()
   const json = setMetadataJSON(metadata)
 

@@ -70,11 +70,6 @@ const TabsBox = styled(Grid)(({ theme }) => ({
   }
 }))
 
-const ProposalsFooter = styled(Grid)({
-  padding: "16px 46px",
-  minHeight: 34
-})
-
 const NotContainedButton = styled(Button)({
   fontSize: "18px"
 })
@@ -216,17 +211,20 @@ const TezosProposals = () => {
             </Grid>
           </Grid>
 
-          <FiltersContainer
-            onClick={() => setOpenFiltersDialog(true)}
-            xs={isMobileSmall ? 12 : 2}
-            item
-            container
-            direction="row"
-            alignItems="center"
-          >
-            <FilterAltIcon style={{ color: theme.palette.secondary.main, marginRight: 6 }} fontSize="small" />
-            <Typography color="secondary">Filter & Sort</Typography>
-          </FiltersContainer>
+          {/* Nothing to filter in a tab without proposals */}
+          {(selectedTab === 0 ? proposals?.length : polls?.length) ? (
+            <FiltersContainer
+              onClick={() => setOpenFiltersDialog(true)}
+              xs={isMobileSmall ? 12 : 2}
+              item
+              container
+              direction="row"
+              alignItems="center"
+            >
+              <FilterAltIcon style={{ color: theme.palette.secondary.main, marginRight: 6 }} fontSize="small" />
+              <Typography color="secondary">Filter & Sort</Typography>
+            </FiltersContainer>
+          ) : null}
 
           <TabPanel value={selectedTab} index={0}>
             <Grid item xs={12} style={{ marginTop: 38, gap: 16 }}>
@@ -239,15 +237,6 @@ const TezosProposals = () => {
                   filters={filters}
                 />
               )}
-              {!(proposals && proposals.length > 0) ? (
-                <ProposalsFooter item container direction="column" justifyContent="center">
-                  <Grid item>
-                    <Typography color="textPrimary" align="center">
-                      No items
-                    </Typography>
-                  </Grid>
-                </ProposalsFooter>
-              ) : null}
             </Grid>
           </TabPanel>
 
@@ -263,15 +252,6 @@ const TezosProposals = () => {
                   daoId={daoId}
                 />
               )}
-              {!(polls && polls.length > 0) ? (
-                <ProposalsFooter item container direction="column" justifyContent="center">
-                  <Grid item>
-                    <Typography color="textPrimary" align="center">
-                      No items
-                    </Typography>
-                  </Grid>
-                </ProposalsFooter>
-              ) : null}
             </Grid>
           </TabPanel>
         </TabsBox>

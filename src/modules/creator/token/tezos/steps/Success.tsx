@@ -6,6 +6,7 @@ import { useHistory, useLocation } from "react-router-dom"
 import { Blockie } from "modules/common/Blockie"
 import { CopyAddress } from "modules/common/CopyAddress"
 import { PageContainer, PageContent, TitleMediumCenter } from "../../ui"
+import { NEW_TOKEN_KEY } from "modules/creator/steps/DaoSettings"
 import {
   CardContainer,
   DescriptionContainer,
@@ -70,7 +71,11 @@ export const Success: React.FC = () => {
               justifyContent={isMobile ? "center" : "flex-start"}
             >
               <Grid container direction="row" justifyContent={"center"} item xs={isMobile ? 8 : 2}>
-                <OptionButton underline="none" href={`/creator/build/template`}>
+                <OptionButton
+                  underline="none"
+                  href={`/creator/build/template`}
+                  onClick={() => sessionStorage.setItem(NEW_TOKEN_KEY, address)}
+                >
                   <MainButton variant="contained" color="secondary">
                     Create DAO
                   </MainButton>

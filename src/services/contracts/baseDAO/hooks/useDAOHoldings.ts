@@ -11,7 +11,7 @@ export const useDAOHoldings = (contractAddress: string) => {
   const { network } = useTezos()
 
   const { data, ...rest } = useQuery<DAOHolding[], Error>({
-    queryKey: ["balances", contractAddress],
+    queryKey: ["balances", contractAddress, network],
     queryFn: async () => {
       return await getDAOBalances((dao as BaseDAO).data.address, network)
     },
@@ -38,7 +38,7 @@ export const useDAONFTHoldings = (contractAddress: string) => {
   const { network } = useTezos()
 
   const { data, ...rest } = useQuery<DAOHolding[], Error>({
-    queryKey: ["nftbalances", contractAddress],
+    queryKey: ["nftbalances", contractAddress, network],
     queryFn: async () => {
       return await getDAONFTBalances((dao as BaseDAO).data.address, network)
     },

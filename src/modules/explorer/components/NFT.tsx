@@ -1,6 +1,6 @@
 import { Grid, Link, styled, Typography } from "@mui/material"
-import React from "react"
-import { IPFS_GATEWAY_URI } from "services/ipfs"
+import React, { useEffect, useState } from "react"
+import { IPFS_GATEWAYS } from "services/ipfs"
 import { NFTMediaType } from "../../../models/Token"
 
 const StyledLink = styled(Link)({
@@ -48,9 +48,14 @@ const NFTContainer: React.FC = ({ children }) => (
 )
 
 export const NFT: React.FC<Props> = ({ qmHash, name, mediaType }) => {
+  const [gateway, setGateway] = useState(0)
+  useEffect(() => setGateway(0), [qmHash])
+  const src = `${IPFS_GATEWAYS[gateway]}/${qmHash}`
+  const tryNextGateway = () => setGateway(g => (g + 1 < IPFS_GATEWAYS.length ? g + 1 : g))
+
   return (
     <StyledLink
-      href={`${IPFS_GATEWAY_URI}/${qmHash}`}
+      href={src}
       rel="noopener"
       target="_blank"
       style={{ height: "100%", display: "block" }}
@@ -59,13 +64,13 @@ export const NFT: React.FC<Props> = ({ qmHash, name, mediaType }) => {
       }}
     >
       {mediaType === "image" ? (
-        <NFTImg src={`${IPFS_GATEWAY_URI}/${qmHash}`} alt={`${name}-thumbnail`} />
+        <NFTImg src={src} alt={`${name}-thumbnail`} onError={tryNextGateway} />
       ) : mediaType === "audio" ? (
         <NFTContainer>
-          <NFTAudio src={`${IPFS_GATEWAY_URI}/${qmHash}`} controls />
+          <NFTAudio src={src} controls onError={tryNextGateway} />
         </NFTContainer>
       ) : mediaType === "video" ? (
-        <NFTVideo src={`${IPFS_GATEWAY_URI}/${qmHash}`} controls autoPlay muted />
+        <NFTVideo src={src} controls autoPlay muted onError={tryNextGateway} />
       ) : (
         <NFTContainer>
           <Typography variant={"body1"} color={"textPrimary"}>

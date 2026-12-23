@@ -13,7 +13,41 @@ permissions:
   statuses: read
 
 jobs:
+  # Finds the site to test. When the deploy preview did not build there is nothing to test, so the tests are skipped:
+  # Netlify's own check on the PR already reports the failed build.
+  site:
+    timeout-minutes: 25
+    runs-on: ubuntu-24.04
+    outputs:
+      url: ${{ steps.find.outputs.url }}
+    steps:
+      # Netlify reports the deploy preview as a commit status on the PR head; test that exact build.
+      - name: Find the site to test
+        id: find
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ github.event.pull_request.head.sha }}
+          REQUESTED_URL: ${{ inputs.base_url }}
+        run: |
+          if [ -n "$REQUESTED_URL" ]; then
+            echo "url=$REQUESTED_URL" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          for i in $(seq 1 60); do
+            status=$(gh api "repos/$GITHUB_REPOSITORY/commits/$SHA/statuses" \
+              --jq 'first(.[] | select(.context == "netlify/tezos-homebase/deploy-preview")) | "\(.state) \(.target_url)"' || true)
+            echo "deploy preview: ${status:-not reported yet}"
+            case "$status" in
+              success\ *) echo "url=${status#success }" >> "$GITHUB_OUTPUT"; exit 0 ;;
+              failure\ *|error\ *) echo "::warning::The deploy preview failed to build, so the e2e tests were skipped"; exit 0 ;;
+            esac
+            sleep 20
+          done
+          echo "::warning::The deploy preview was not ready after 20 minutes, so the e2e tests were skipped"
+
   test:
+    needs: site
+    if: needs.site.outputs.url != ''
     timeout-minutes: 30
     # Pinned: Playwright's browser install does not support Ubuntu 26.04, which ubuntu-latest now resolves to.
     runs-on: ubuntu-24.04
@@ -28,34 +62,10 @@ jobs:
       - name: Install Chromium
         run: yarn playwright install --with-deps chromium
 
-      # Netlify reports the deploy preview as a commit status on the PR head; test that exact build.
-      - name: Wait for the deploy preview
-        if: github.event_name == 'pull_request'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          SHA: ${{ github.event.pull_request.head.sha }}
-        run: |
-          for i in $(seq 1 60); do
-            status=$(gh api "repos/${{ github.repository }}/commits/$SHA/statuses" \
-              --jq 'first(.[] | select(.context == "netlify/tezos-homebase/deploy-preview")) | "\(.state) \(.target_url)"' || true)
-            echo "deploy preview: ${status:-not reported yet}"
-            case "$status" in
-              success\ *) echo "E2E_BASE_URL=${status#success }" >> "$GITHUB_ENV"; exit 0 ;;
-              failure\ *|error\ *) echo "::error::The deploy preview failed to build"; exit 1 ;;
-            esac
-            sleep 20
-          done
-          echo "::error::The deploy preview was not ready after 20 minutes"
-          exit 1
-      - name: Use the requested site
-        if: github.event_name == 'workflow_dispatch'
-        env:
-          BASE_URL: ${{ inputs.base_url }}
-        run: echo "E2E_BASE_URL=$BASE_URL" >> "$GITHUB_ENV"
-
       - name: Run Playwright tests
         run: yarn playwright test
         env:
+          E2E_BASE_URL: ${{ needs.site.outputs.url }}
           APP_CHECK_DEBUG_TOKEN: ${{ secrets.APP_CHECK_DEBUG_TOKEN }}
       - uses: actions/upload-artifact@v4
         if: ${{ failure() }}

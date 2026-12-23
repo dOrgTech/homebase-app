@@ -7,7 +7,7 @@ import { formatVotingWeight } from "services/contracts/utils"
 const { ContainerVoteDetail: Container, HistoryItem, HistoryValue, ProgressText } = _est
 import { ContainerTitle } from "components/ui/Containers"
 import { EtherlinkContext } from "services/wagmi/context"
-import { StatusBadge } from "modules/explorer/components/StatusBadge"
+import { Badge, StatusBadge } from "modules/explorer/components/StatusBadge"
 
 export const ProposalHistory = ({
   votesQuorumPercentage,
@@ -42,37 +42,32 @@ export const ProposalHistory = ({
     <Grid item container direction="row" spacing={4} style={{ marginTop: 32, marginBottom: 12 }}>
       {/* Quorum card */}
       <Grid item xs={isMobileSmall ? 12 : 4} container>
-        <Container item xs style={{ padding: 20 }}>
-          <ContainerTitle color="textPrimary">
-            Quorum <span style={{ color: isQuorumMet ? "#4CAF50" : "#F44336" }}>{isQuorumMet ? "Met" : "Not Met"}</span>
-          </ContainerTitle>
+        <Container item xs style={{ padding: 20, display: "flex", flexDirection: "column" }}>
+          <Grid container justifyContent="space-between" alignItems="center" style={{ gap: 12 }}>
+            <ContainerTitle color="textPrimary">Quorum</ContainerTitle>
+            <Badge status={isQuorumMet ? "Succeeded" : "NoQuorum"}>
+              <Typography style={{ fontWeight: 500, fontSize: 15 }}>{isQuorumMet ? "Met" : "Not met"}</Typography>
+            </Badge>
+          </Grid>
           {inFavor !== undefined && against !== undefined && totalSupply !== undefined && decimals !== undefined && (
-            <Typography variant="body2" color="textPrimary" style={{ marginTop: 8, marginBottom: 8 }}>
+            <Typography variant="body2" color="textPrimary" style={{ marginTop: 12 }}>
               Turnout: <strong>{formattedTotalVotes}</strong> ({turnoutPercentage.toFixed(2)}%)
             </Typography>
           )}
-          <Grid
-            container
-            direction="column"
-            justifyContent={isMobileSmall ? "flex-start" : "center"}
-            style={{ height: "100%", paddingBottom: 20 }}
-            alignItems="center"
-            wrap="nowrap"
-          >
-            <Grid item>
-              <ProgressBar
-                progress={safePct}
-                radius={70}
-                strokeWidth={7}
-                strokeColor="#81FEB7"
-                trackStrokeWidth={4}
-                trackStrokeColor={theme.palette.primary.light}
-              >
-                <div className="indicator">
-                  <ProgressText textcolor="#81FEB7">{`${safePct.toFixed(2)}%`}</ProgressText>
-                </div>
-              </ProgressBar>
-            </Grid>
+          {/* The ring fills the space left under the title, centred, instead of overflowing to the bottom edge. */}
+          <Grid container justifyContent="center" alignItems="center" style={{ flex: 1, paddingTop: 24 }}>
+            <ProgressBar
+              progress={safePct}
+              radius={70}
+              strokeWidth={7}
+              strokeColor="#81FEB7"
+              trackStrokeWidth={4}
+              trackStrokeColor={theme.palette.primary.light}
+            >
+              <div className="indicator">
+                <ProgressText textcolor="#81FEB7">{`${safePct.toFixed(2)}%`}</ProgressText>
+              </div>
+            </ProgressBar>
           </Grid>
         </Container>
       </Grid>

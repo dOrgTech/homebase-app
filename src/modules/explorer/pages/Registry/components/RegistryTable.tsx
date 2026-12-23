@@ -16,7 +16,7 @@ import dayjs from "dayjs"
 import { RegistryItemDialog } from "modules/explorer/components/ItemDialog"
 import { OverflowCell } from "./OverflowCell"
 import { ContentContainer } from "modules/explorer/components/ContentContainer"
-import Inventory2OutlinedIcon from "@mui/icons-material/Inventory2Outlined"
+import { EmptyState } from "modules/explorer/components/EmptyState"
 
 const localizedFormat = require("dayjs/plugin/localizedFormat")
 dayjs.extend(localizedFormat)
@@ -63,17 +63,18 @@ const titleDataMatcher = (title: (typeof titles)[number], rowData: RowData) => {
     case "Value":
       return rowData.value
     case "Last Updated":
-      return rowData.lastUpdated || "-"
+      return rowData.lastUpdated ? dayjs(rowData.lastUpdated).format("L") : "-"
   }
 }
 
-const MobileRegistryTable: React.FC<Props> = ({ data }) => {
+const MobileRegistryTable: React.FC<Props & { action?: React.ReactNode }> = ({ data, action }) => {
   return (
     <Grid container direction="column" alignItems="center">
-      <MobileTableHeader item>
+      <MobileTableHeader item container direction="column" alignItems="center" style={{ gap: 16 }}>
         <Typography align="center" variant="h4" color="textPrimary">
           Registry
         </Typography>
+        {action}
       </MobileTableHeader>
       {data.map((rowData, i) => (
         <MobileTableRow
@@ -88,7 +89,7 @@ const MobileRegistryTable: React.FC<Props> = ({ data }) => {
           {titles.map((title, j) => (
             <OverflowItem item key={`registryMobileItem-${j}`}>
               <Typography variant="h6" color="secondary" align="center">
-                {title === "Registry Items" ? "Proposal Key" : title}
+                {title === "Registry Items" ? "Key" : title}
               </Typography>
               <Typography variant="h6" color="textPrimary" align="center">
                 {titleDataMatcher(title, rowData.row)}
@@ -113,7 +114,8 @@ const MobileRegistryTable: React.FC<Props> = ({ data }) => {
   )
 }
 
-const DesktopRegistryTable: React.FC<Props> = ({ data }) => {
+// The panel's action sits in the header of the button column, in line with each row's Edit.
+const DesktopRegistryTable: React.FC<Props & { action?: React.ReactNode }> = ({ data, action }) => {
   return (
     <Table>
       <TableHead>
@@ -121,12 +123,13 @@ const DesktopRegistryTable: React.FC<Props> = ({ data }) => {
           {titles.map((title, i) => (
             <TableCell key={`registrytitle-${i}`}>{title}</TableCell>
           ))}
+          <TableCell align="right">{action}</TableCell>
         </TableRow>
       </TableHead>
       <TableBody>
         {data.map((rowData, i) => (
           <TableRow key={`registryrow-${i}`} onClick={() => rowData.onClickItem(rowData.row)}>
-            <TableCell>{rowData.row.key.toUpperCase()}</TableCell>
+            <TableCell>{rowData.row.key}</TableCell>
             <OverflowCell>{rowData.row.value}</OverflowCell>
             <TableCell>{rowData.row.lastUpdated ? dayjs(rowData.row.lastUpdated).format("L") : "-"}</TableCell>
             <TableCell align="right">
@@ -148,7 +151,8 @@ const DesktopRegistryTable: React.FC<Props> = ({ data }) => {
   )
 }
 
-export const RegistryTable: React.FC<{ data: RowData[] }> = ({ data: propsData }) => {
+// `action` goes in the table header (under the title on phones), or above an empty registry.
+export const RegistryTable: React.FC<{ data: RowData[]; action?: React.ReactNode }> = ({ data: propsData, action }) => {
   const theme = useTheme()
   const isSmall = useMediaQuery(theme.breakpoints.down("lg"))
   const [selectedItem, setSelectedItem] = useState<RowData>()
@@ -172,23 +176,17 @@ export const RegistryTable: React.FC<{ data: RowData[] }> = ({ data: propsData }
   return (
     <>
       <TableContainer item>
-        {data.length === 0 ? (
-          <Grid
-            container
-            direction="column"
-            alignItems="center"
-            justifyContent="center"
-            style={{ padding: "72px 0", gap: 16, opacity: 0.4 }}
-          >
-            <Inventory2OutlinedIcon style={{ fontSize: 64 }} color="inherit" />
-            <Typography variant="h5" color="textPrimary" align="center">
-              No items in registry yet…
-            </Typography>
+        {action && data.length === 0 && (
+          <Grid container justifyContent="flex-end" style={{ padding: "40px 56px 0" }}>
+            {action}
           </Grid>
+        )}
+        {data.length === 0 ? (
+          <EmptyState message="No items in registry yet…" />
         ) : isSmall ? (
-          <MobileRegistryTable data={data} />
+          <MobileRegistryTable data={data} action={action} />
         ) : (
-          <DesktopRegistryTable data={data} />
+          <DesktopRegistryTable data={data} action={action} />
         )}
       </TableContainer>
 

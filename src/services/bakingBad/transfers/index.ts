@@ -21,42 +21,56 @@ export const getDAOTransfers = async (daoId: string, network: Network): Promise<
 
   const resultsTzktAggregated = resultsTzktTo.concat(resultsTzktFrom)
 
-  const transfers: TransferDTO[] = await Promise.all(
-    resultsTzktAggregated.map(async (result: TransferTZKT) => {
-      const urlId = `https://api.${networkNameMap[network]}.tzkt.io/v1/operations/transactions?id=${result.transactionId}`
-      const responseId = await fetch(urlId)
-      const resultTzktTxResult: TransactionTzkt[] = await responseId.json()
-      const resultTzktTx: TransactionTzkt = resultTzktTxResult[0]
+  // One lookup for every transfer's operation: a request per transfer trips TzKT's rate limit (HTTP 429),
+  // and a single failed lookup used to empty the whole list.
+  const ids = Array.from(new Set(resultsTzktAggregated.map(r => r.transactionId).filter(Boolean)))
+  const operations = new Map<number, Pick<TransactionTzkt, "id" | "hash" | "status" | "counter">>()
+  if (ids.length > 0) {
+    const urlOps = `https://api.${networkNameMap[network]}.tzkt.io/v1/operations/transactions?id.in=${ids.join(",")}&limit=${ids.length}&select=id,hash,status,counter`
+    const responseOps = await fetch(urlOps)
+    if (!responseOps.ok) {
+      throw new Error("Failed to fetch the transfer operations from TzKT")
+    }
+    const ops: Pick<TransactionTzkt, "id" | "hash" | "status" | "counter">[] = await responseOps.json()
+    ops.forEach(op => operations.set(op.id, op))
+  }
 
-      const transferDTO: TransferDTO = {
-        indexed_time: resultTzktTx.id,
-        network: network,
+  const transfers: TransferDTO[] = resultsTzktAggregated.map((result: TransferTZKT) => {
+    const resultTzktTx = operations.get(result.transactionId) ?? {
+      id: result.transactionId,
+      hash: "",
+      status: "applied",
+      counter: 0
+    }
+
+    const transferDTO: TransferDTO = {
+      indexed_time: resultTzktTx.id,
+      network: network,
+      contract: result.token.contract.address,
+      initiator: "",
+      hash: resultTzktTx.hash,
+      status: resultTzktTx.status,
+      timestamp: result.timestamp,
+      level: result.level,
+      from: result.from.address,
+      to: result.to.address,
+      token_id: parseInt(result.token.tokenId),
+      amount: result.amount,
+      counter: resultTzktTx.counter,
+      token: {
         contract: result.token.contract.address,
-        initiator: "",
-        hash: resultTzktTx.hash,
-        status: resultTzktTx.status,
-        timestamp: result.timestamp,
-        level: result.level,
-        from: result.from.address,
-        to: result.to.address,
+        network: network,
         token_id: parseInt(result.token.tokenId),
-        amount: result.amount,
-        counter: resultTzktTx.counter,
-        token: {
-          contract: result.token.contract.address,
-          network: network,
-          token_id: parseInt(result.token.tokenId),
-          symbol: result.token.metadata?.symbol || "",
-          name: result.token.metadata?.name || "",
-          decimals: parseInt(result.token.metadata?.decimals || "0")
-        },
-        alias: result.token.metadata?.name || "",
-        to_alias: ""
-      }
+        symbol: result.token.metadata?.symbol || "",
+        name: result.token.metadata?.name || "",
+        decimals: parseInt(result.token.metadata?.decimals || "0")
+      },
+      alias: result.token.metadata?.name || "",
+      to_alias: ""
+    }
 
-      return transferDTO
-    })
-  )
+    return transferDTO
+  })
 
   const result: TransfersDTO = {
     transfers: transfers,

@@ -1,6 +1,18 @@
 import { BigNumber } from "bignumber.js"
 import blockies from "blockies-ts"
 
+// Waits for an operation and fails if the chain included it without applying it. confirmation() alone does not.
+export const confirmApplied = async (op: {
+  confirmation: (confirmations?: number) => Promise<unknown>
+  status: () => Promise<string>
+}) => {
+  await op.confirmation(1)
+  const status = await op.status()
+  if (status !== "applied") {
+    throw new Error(`The transaction was included in a block but not applied (${status})`)
+  }
+}
+
 export const stringToHex = (value: string): string => {
   let result = ""
 
