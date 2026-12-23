@@ -1,3 +1,7 @@
+[build.environment]
+    # The build needs a little over 2 GB, Node's default limit on the build machines
+    NODE_OPTIONS = "--max-old-space-size=4096"
+
 [[redirects]]
     from = "/explorer/dao/KT1DNHADdFxHM6mRKTgyJmchW5ELxcoW1aSh/overview"
     to = "https://v1.tezos-homebase.io/explorer/dao/KT1DNHADdFxHM6mRKTgyJmchW5ELxcoW1aSh/overview"
