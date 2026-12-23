@@ -1,10 +1,4 @@
-import {
-  ContractAbstraction,
-  ContractMethodObject,
-  TezosToolkit,
-  TransactionWalletOperation,
-  Wallet
-} from "@taquito/taquito"
+import { ContractAbstraction, TezosToolkit, TransactionWalletOperation, Wallet } from "@taquito/taquito"
 import { DAOTemplate, MigrationParams } from "modules/creator/state"
 import { Network } from "services/beacon"
 import { ConfigProposalParams, fromStateToBaseStorage, getContract } from "."
@@ -23,18 +17,13 @@ import configuration_type_michelson from "./lambdaDAO/michelson/supported_lambda
 import proposelambda from "./lambdaDAO/michelson/proposelambda"
 import { getNetworkHead } from "services/bakingBad/stats"
 import { BURN_ADDRESS } from "./addresses"
-import { ExtraHandler, withExtraHandlers } from "./guardianCouncil"
 import { storageLimitsWithMargin } from "./storageMargin"
 
 interface DeployParams {
   params: MigrationParams
-  metadata: Pick<MetadataDeploymentResult, "deployAddress" | "keyName">
+  metadata: MetadataDeploymentResult
   tezos: TezosToolkit
   network: Network
-  // Handlers added to the DAO's initial handler map (guardian council veto, council seats)
-  extraHandlers?: ExtraHandler[]
-  // Token details when the governance token was created in the same flow
-  tokenMetadata?: Token
 }
 
 export type CycleType = "voting" | "proposing"
@@ -82,40 +71,49 @@ export interface BaseDAOData {
 }
 
 export abstract class BaseDAO {
-  // Code and initial storage of a new DAO, ready to originate alone or in a batch.
-  public static prepareOrigination = async (
-    template: DAOTemplate,
-    { params, metadata, tezos, network, extraHandlers, tokenMetadata }: DeployParams
-  ) => {
-    if (!metadata.deployAddress) {
-      throw new Error("Error deploying DAO: the metadata carrier has no address")
-    }
-    const account = await tezos.wallet.pkh()
-    const currentLevel = await getNetworkHead(network)
-    const storageCode = await generateStorageContract({
-      network,
-      template,
-      storage: fromStateToBaseStorage(params),
-      originatorAddress: account,
-      metadata,
-      currentLevel,
-      tokenMetadata
-    })
-    return {
-      code: lambdaDAOContractCode,
-      init: extraHandlers?.length ? withExtraHandlers(storageCode, extraHandlers) : storageCode
-    }
-  }
-
   public static baseDeploy = async (
     template: DAOTemplate,
-    deployParams: DeployParams
+    { params, metadata, tezos, network }: DeployParams
   ): Promise<ContractAbstraction<Wallet>> => {
-    const { tezos } = deployParams
+    const treasuryParams = fromStateToBaseStorage(params)
+
+    if (!metadata.deployAddress) {
+      throw new Error("Error deploying treasury DAO: There's not address of metadata")
+    }
+
+    const account = await tezos.wallet.pkh()
+
     try {
-      const origination = await BaseDAO.prepareOrigination(template, deployParams)
-      const operation = await tezos.wallet.originate(origination).send()
+      console.log("Making storage contract...")
+      const currentLevel = await getNetworkHead(network)
+
+      const storageCode = await generateStorageContract({
+        network,
+        template,
+        storage: treasuryParams,
+        originatorAddress: account,
+        metadata,
+        currentLevel
+      })
+      console.log("Originating DAO contract...")
+
+      const contractMichaelson = lambdaDAOContractCode
+
+      console.log(contractMichaelson)
+      console.log(treasuryParams)
+      console.log(storageCode)
+
+      const t = tezos.wallet.originate({
+        code: contractMichaelson,
+        init: storageCode
+      })
+
+      console.log("t: ", t)
+      const operation = await t.send()
+      console.log("operation: ", operation)
+      console.log("Waiting for confirmation on DAO contract...", t)
       const { address } = await operation.contract()
+
       return await tezos.wallet.at(address)
     } catch (e) {
       console.log("error ", e)
@@ -127,20 +125,14 @@ export abstract class BaseDAO {
   // which is the creator after origination, and the pending owner can take admin back at any time
   // with accept_ownership. Pointing pending_owner at the burn address first, in the same batch,
   // leaves nobody able to accept.
-  public static transferOwnershipToItself = async (
-    address: string,
-    tezos: TezosToolkit,
-    // Further calls signed in the same batch, such as handing the council token to the new DAO
-    extraCalls: ContractMethodObject<Wallet>[] = []
-  ) => {
+  public static transferOwnershipToItself = async (address: string, tezos: TezosToolkit) => {
     const contract = await getContract(tezos, address)
 
-    const batch = tezos.wallet
+    return await tezos.wallet
       .batch()
       .withContractCall(contract.methodsObject.transfer_ownership(BURN_ADDRESS))
       .withContractCall(contract.methodsObject.transfer_ownership(address))
-    extraCalls.forEach(call => batch.withContractCall(call))
-    return await batch.send()
+      .send()
   }
 
   protected constructor(public data: BaseDAOData) {}

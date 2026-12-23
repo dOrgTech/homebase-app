@@ -5,7 +5,6 @@ import { BaseDAO, BaseDAOData, getContract } from ".."
 import { RegistryProposeArgs } from "./types"
 import { stringToBytes } from "@taquito/utils"
 import proposeCode from "./michelson/propose"
-import { COUNCIL_SEAT_UNITS, SEATS_HANDLER, VETO_HANDLER, seatsHandler } from "../guardianCouncil"
 import proposelambda from "./michelson/proposelambda"
 import { LambdaExtraDTO, RegistryExtraDTO } from "services/services/types"
 import { mapTransfersArgs } from "services/services/dao/mappers/proposal"
@@ -108,7 +107,9 @@ export class LambdaDAO extends BaseDAO {
     this.liteDAOData = data.liteDAO
   }
 
-  private guardianChangeMetadata(newGuardianAddress: string) {
+  public async proposeGuardianChange(newGuardianAddress: string, tezos: TezosToolkit) {
+    const contract = await getContract(tezos, this.data.address)
+
     const p = new Parser()
 
     const update_guardian_arg_schema = new Schema(update_guardian_type_michelson as MichelsonData)
@@ -120,7 +121,7 @@ export class LambdaDAO extends BaseDAO {
     const proposal_meta_michelson_type = p.parseMichelineExpression(proposelambda) as MichelsonType
     const proposal_meta_schema = new Schema(proposal_meta_michelson_type)
 
-    return packDataBytes(
+    const proposalMetadata = packDataBytes(
       proposal_meta_schema.Encode({
         execute_handler: {
           handler_name: "update_guardian_proposal",
@@ -128,106 +129,15 @@ export class LambdaDAO extends BaseDAO {
         }
       }),
       proposal_meta_michelson_type
-    ).bytes
-  }
-
-  // Adds the council seats handler, which a DAO created before guardian councils does not have.
-  private seatsHandlerMetadata() {
-    const p = new Parser()
-    const type = p.parseMichelineExpression(proposelambda) as MichelsonType
-    const data = p.parseMichelineExpression(
-      `Left (Left (Pair (Pair ${seatsHandler.code} ${seatsHandler.check}) "${SEATS_HANDLER}"))`
-    ) as MichelsonData
-    return packDataBytes(data, type).bytes
-  }
-
-  private async proposeCalls(metadata: string[], tezos: TezosToolkit) {
-    const contract = await getContract(tezos, this.data.address)
-    const from = await tezos.wallet.pkh()
-    const frozen_token = formatUnits(new BigNumber(this.data.extra.frozen_extra_value), this.data.token.decimals)
-    return metadata.map(proposal_metadata => contract.methodsObject.propose({ from, frozen_token, proposal_metadata }))
-  }
-
-  private async proposeMany(metadata: string[], tezos: TezosToolkit) {
-    const batch = tezos.wallet.batch()
-    ;(await this.proposeCalls(metadata, tezos)).forEach(call => batch.withContractCall(call))
-    return await batch.send()
-  }
-
-  public async proposeGuardianChange(newGuardianAddress: string, tezos: TezosToolkit) {
-    const [call] = await this.proposeCalls([this.guardianChangeMetadata(newGuardianAddress)], tezos)
-    return await call.send()
-  }
-
-  // Existing DAO adopting a guardian council: make it the guardian and, optionally in the same signature,
-  // add the handler that lets the DAO give out council seats later.
-  public async proposeCouncilAdoption(councilAddress: string, withSeatsHandler: boolean, tezos: TezosToolkit) {
-    const metadata = [this.guardianChangeMetadata(councilAddress)]
-    if (withSeatsHandler) {
-      metadata.push(this.seatsHandlerMetadata())
-    }
-    return this.proposeMany(metadata, tezos)
-  }
-
-  public async proposeSeatsHandler(tezos: TezosToolkit) {
-    return this.proposeMany([this.seatsHandlerMetadata()], tezos)
-  }
-
-  // Runs one of the handlers this DAO was created with (veto_proposal on a guardian council,
-  // guardian_seats_proposal on a DAO with a council) with an argument packed as `type`.
-  private async proposeHandler(handlerName: string, argument: MichelsonData, type: MichelsonType, tezos: TezosToolkit) {
-    const contract = await getContract(tezos, this.data.address)
-    const p = new Parser()
-    const proposal_meta_michelson_type = p.parseMichelineExpression(proposelambda) as MichelsonType
-    const proposal_meta_schema = new Schema(proposal_meta_michelson_type)
-    const proposalMetadata = packDataBytes(
-      proposal_meta_schema.Encode({
-        execute_handler: {
-          handler_name: handlerName,
-          packed_argument: packDataBytes(argument, type).bytes
-        }
-      }),
-      proposal_meta_michelson_type
     )
-    return await contract.methodsObject
-      .propose({
-        from: await tezos.wallet.pkh(),
-        frozen_token: formatUnits(new BigNumber(this.data.extra.frozen_extra_value), this.data.token.decimals),
-        proposal_metadata: proposalMetadata.bytes
-      })
-      .send()
-  }
 
-  // Council only: propose dropping `proposalKey` in the DAO this council guards.
-  public async proposeVeto(targetDao: string, proposalKey: string, tezos: TezosToolkit) {
-    return this.proposeHandler(
-      VETO_HANDLER,
-      { prim: "Pair", args: [{ string: targetDao }, { bytes: proposalKey }] },
-      { prim: "pair", args: [{ prim: "address" }, { prim: "bytes" }] },
-      tezos
-    )
-  }
+    const contractMethod = contract.methodsObject.propose({
+      from: await tezos.wallet.pkh(),
+      frozen_token: formatUnits(new BigNumber(this.data.extra.frozen_extra_value), this.data.token.decimals),
+      proposal_metadata: proposalMetadata.bytes
+    })
 
-  // DAO with a council: propose minting council seats (one token each) to new members.
-  public async proposeCouncilSeats(councilToken: string, members: string[], tezos: TezosToolkit) {
-    return this.proposeHandler(
-      SEATS_HANDLER,
-      {
-        prim: "Pair",
-        args: [
-          { string: councilToken },
-          members.map(m => ({ prim: "Pair", args: [{ string: m }, { int: String(COUNCIL_SEAT_UNITS) }] }))
-        ]
-      },
-      {
-        prim: "pair",
-        args: [
-          { prim: "address" },
-          { prim: "list", args: [{ prim: "pair", args: [{ prim: "address" }, { prim: "nat" }] }] }
-        ]
-      },
-      tezos
-    )
+    return await contractMethod.send()
   }
 
   public async proposeDelegationChange(newDelegationAddress: string, tezos: TezosToolkit) {

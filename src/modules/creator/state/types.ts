@@ -1,12 +1,12 @@
 import { Token } from "models/Token"
 
-// "council": a guardian council DAO is created with the DAO. "contract": an existing contract. "none": no veto.
+// "council": a guardian council (multisig) is created with the DAO. "contract": an existing contract. "none": no veto.
 export type GuardianMode = "council" | "contract" | "none"
 
 export type GuardianCouncilSettings = {
+  // Wallet addresses or public keys
   members: string[]
   approvals: number
-  periodMinutes: number
 }
 
 export type OrgSettings = {

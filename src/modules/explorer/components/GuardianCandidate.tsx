@@ -5,7 +5,7 @@ import { ProposalStatus } from "services/services/dao/mappers/proposal/types"
 import { useGuardianCandidate } from "services/services/dao/hooks/useGuardianCandidate"
 import { Badge } from "modules/explorer/components/StatusBadge"
 import { UserBadge } from "modules/explorer/components/UserBadge"
-import { humanDuration } from "modules/explorer/utils/humanDuration"
+import { approvalsAdvice } from "services/contracts/multisig"
 
 const Card = styled(Grid)(({ theme }) => ({
   background: theme.palette.primary.main,
@@ -52,12 +52,28 @@ const Row: React.FC<{ pill: React.ReactNode; text: React.ReactNode }> = ({ pill,
   </Grid>
 )
 
-// Shown on a Change Guardian proposal: what the proposed guardian is and, for a guardian council, who holds the
-// seats and whether this DAO really controls it. A member could otherwise pass off a council they control alone.
-export const GuardianCandidate: React.FC<{ daoId: string; address: string }> = ({ daoId, address }) => {
+const Check: React.FC<{ ok?: boolean; label: string }> = ({ ok, label }) => {
   const theme = useTheme()
+  return (
+    <Grid container alignItems="center" wrap="nowrap" style={{ gap: 10 }}>
+      {ok ? (
+        <CheckCircleOutline style={{ color: theme.palette.secondary.main }} fontSize="small" />
+      ) : (
+        <ErrorOutline style={{ color: theme.palette.error.main }} fontSize="small" />
+      )}
+      <Typography color="textPrimary" variant="body2">
+        {label}
+      </Typography>
+    </Grid>
+  )
+}
+
+// Shown on a Change Guardian proposal: what the proposed guardian is and, for a guardian council, who its members are
+// and whether it is set up safely. The contract itself accepts unsafe setups, such as one member listed three times.
+export const GuardianCandidate: React.FC<{ daoId: string; address: string }> = ({ daoId, address }) => {
   const { data, isLoading, isError } = useGuardianCandidate(daoId, address)
   const council = data?.council
+  const advice = council ? approvalsAdvice(council.approvals, council.members.length) : undefined
 
   return (
     <Card container direction="column">
@@ -84,43 +100,37 @@ export const GuardianCandidate: React.FC<{ daoId: string; address: string }> = (
       ) : council ? (
         <>
           <Row
-            pill={<Pill status={ProposalStatus.ACTIVE} label="Guardian council" />}
-            text={
-              <>
-                Any {council.approvals} of {council.totalSeats.toFormat()} seats can veto a proposal of this DAO.
-                Council period: {humanDuration(council.periodSeconds)}; a veto takes{" "}
-                {humanDuration(2 * council.periodSeconds)} to {humanDuration(4 * council.periodSeconds)}.
-              </>
+            pill={
+              council.problems.length ? (
+                <Pill status={ProposalStatus.REJECTED} label="Unsafe council" />
+              ) : (
+                <Pill status={ProposalStatus.ACTIVE} label="Guardian council" />
+              )
             }
+            text={`Any ${council.approvals} of ${council.members.length} members can veto a proposal of this DAO.${
+              advice ? ` ${advice}` : ""
+            }`}
           />
           <Grid container direction="column" style={{ gap: 10 }}>
-            {council.checks.map(check => (
-              <Grid key={check.label} container alignItems="center" wrap="nowrap" style={{ gap: 10 }}>
-                {check.ok ? (
-                  <CheckCircleOutline style={{ color: theme.palette.secondary.main }} fontSize="small" />
-                ) : (
-                  <ErrorOutline style={{ color: theme.palette.error.main }} fontSize="small" />
-                )}
-                <Typography color="textPrimary" variant="body2">
-                  {check.label}
-                </Typography>
-              </Grid>
-            ))}
+            <Check ok label="It runs the standard Tezos multisig contract" />
+            {council.problems.length ? (
+              council.problems.map(problem => <Check key={problem} label={problem} />)
+            ) : (
+              <Check ok label="Every member is listed once, and the approvals needed are within the member count" />
+            )}
           </Grid>
           <Grid container direction="column">
             <Label>Members</Label>
             <Grid container direction="column" style={{ gap: 10 }}>
-              {council.members.map(m => (
-                <Grid key={m.address} container alignItems="center" justifyContent="space-between" wrap="nowrap">
-                  <UserBadge address={m.address} size={28} />
-                  <Muted variant="body2" style={{ whiteSpace: "nowrap", marginLeft: 16 }}>
-                    {m.address === daoId ? "This DAO, " : ""}
-                    {m.seats.toFormat()} {m.seats.eq(1) ? "seat" : "seats"}
-                  </Muted>
-                </Grid>
+              {council.members.map((m, i) => (
+                <UserBadge key={`${m}-${i}`} address={m} size={28} />
               ))}
             </Grid>
           </Grid>
+          <Muted variant="body2">
+            Make sure you know who these members are. The council can change its own members, so check the list again
+            before the proposal is executed.
+          </Muted>
         </>
       ) : null}
     </Card>

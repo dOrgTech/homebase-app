@@ -6,6 +6,7 @@ import { TitleBlock } from "modules/common/TitleBlock"
 import { toShortAddress } from "services/contracts/utils"
 import { Blockie } from "modules/common/Blockie"
 import { CopyButton } from "modules/explorer/components/CopyButton"
+import { memberInputAddress } from "services/contracts/multisig"
 import { isNoGuardian } from "services/contracts/baseDAO/guardian"
 
 const ThirdContainer = styled(Grid)({
@@ -259,11 +260,10 @@ export const Summary = (): JSX.Element => {
                 {(state.data.orgSettings.guardianMode || "council") === "council" ? (
                   <AdminAddress variant="subtitle2" color="textSecondary" align="right">
                     Council of {state.data.guardianCouncil?.members.length ?? 0},{" "}
-                    {state.data.guardianCouncil?.approvals} approvals to veto,{" "}
-                    {state.data.guardianCouncil?.periodMinutes} minute periods
+                    {state.data.guardianCouncil?.approvals} approvals to veto
                     {state.data.guardianCouncil?.members.map(m => (
                       <span key={m} style={{ display: "block" }}>
-                        {toShortAddress(m)}
+                        {toShortAddress(memberInputAddress(m))}
                       </span>
                     ))}
                   </AdminAddress>

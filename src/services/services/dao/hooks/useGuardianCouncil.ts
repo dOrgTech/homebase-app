@@ -1,117 +1,142 @@
-import { useMemo } from "react"
-import { useQuery } from "@tanstack/react-query"
-import BigNumber from "bignumber.js"
-import { encodeAddress } from "@taquito/utils"
+import { useMemo, useRef } from "react"
+import { keepPreviousData, useQuery } from "@tanstack/react-query"
 import { tzktApiUrl } from "services/bakingBad"
 import { useTezos } from "services/beacon/hooks/useTezos"
-import { getDAO } from "services/services/dao/services"
 import { useDAO } from "services/services/dao/hooks/useDAO"
-import { useProposals } from "services/services/dao/hooks/useProposals"
-import { LambdaProposal, Proposal } from "services/services/dao/mappers/proposal/types"
-import { COUNCIL_SEAT_UNITS, VETO_HANDLER } from "services/contracts/baseDAO/guardianCouncil"
+import {
+  Approval,
+  CouncilState,
+  MULTISIG_CODE_HASH,
+  isValidApproval,
+  pendingActions,
+  readCouncil
+} from "services/contracts/multisig"
+import {
+  approvalsFromHash,
+  fetchApprovals,
+  loadLocalApprovals,
+  mergeApprovals
+} from "services/contracts/multisig/approvals"
 
-// The guardian of a DAO is a council when it is itself an indexed DAO.
-// `checked` turns true once that is known, so callers can tell "no council" from "still looking".
-export const useCouncilLookup = (daoId: string) => {
+const REFRESH_MS = 10_000
+const INDEXER_LAG_MS = 2_000
+
+// The DAO's guardian, when it is a guardian council. `checked` turns true once that is known, so callers can tell
+// "no council" from "still looking".
+export const useGuardianCouncil = (daoId: string) => {
+  const { network, tezos } = useTezos()
   const { data: dao } = useDAO(daoId)
   const guardian = dao?.data.guardian
   const isContract = !!guardian && guardian.startsWith("KT1")
-  const { data, isSuccess } = useQuery({
-    queryKey: ["councilOf", daoId, guardian],
-    queryFn: async () => ((await getDAO(guardian as string)).daos.length > 0 ? (guardian as string) : null),
-    enabled: isContract
-  })
-  return { councilId: data ?? undefined, checked: !!dao && (!isContract || isSuccess) }
-}
-
-export const useCouncilAddress = (daoId: string) => useCouncilLookup(daoId).councilId
-
-export interface CouncilMember {
-  address: string
-  deposited: BigNumber
-  inWallet: BigNumber
-  available: BigNumber
-}
-
-// Members are everyone holding a seat, in their wallet or deposited in the council.
-export const useCouncilMembers = (councilId?: string) => {
-  const { network } = useTezos()
-  const { data: council, ledger } = useDAO(councilId || "")
-  const token = council?.data.token
-  const { data: holders } = useQuery({
-    queryKey: ["councilSeats", token?.contract],
+  const { data: isCouncil, isSuccess } = useQuery({
+    queryKey: ["isCouncil", network, guardian],
     queryFn: async () => {
-      const res = await fetch(
-        `${tzktApiUrl(network)}/v1/tokens/balances?token.contract=${token?.contract}&token.tokenId=${token?.token_id}&balance.gt=0&limit=200&select=account.address,balance`
-      )
-      return (await res.json()) as { "account.address": string; "balance": string }[]
+      const res = await fetch(`${tzktApiUrl(network)}/v1/contracts/${guardian}`)
+      if (!res.ok) {
+        throw new Error("Could not read the guardian contract")
+      }
+      return (await res.json()).codeHash === MULTISIG_CODE_HASH
     },
-    enabled: !!token,
-    refetchInterval: 30000
+    enabled: isContract,
+    staleTime: Infinity
+  })
+  const councilId = isContract && isCouncil ? guardian : undefined
+  const { data: council } = useQuery({
+    queryKey: ["council", network, councilId],
+    queryFn: () => readCouncil(councilId as string, tezos),
+    enabled: !!councilId,
+    refetchInterval: REFRESH_MS
+  })
+  return { councilId, council, checked: !!dao && (!isContract || isSuccess) }
+}
+
+// Approvals waiting for more signatures or for someone to execute them, and earlier ones another action voided.
+export const useCouncilApprovals = (council: CouncilState | undefined, hash: string) => {
+  const { network, tezos } = useTezos()
+  const verified = useRef(new Map<string, boolean>())
+  const { data: chainId } = useQuery({
+    queryKey: ["chainId", network],
+    queryFn: () => tezos.rpc.getChainId(),
+    enabled: !!council,
+    staleTime: Infinity
+  })
+  const { data: shared, isError: sharingDown } = useQuery({
+    queryKey: ["councilApprovals", network, council?.address],
+    queryFn: () => fetchApprovals(network, council?.address as string),
+    enabled: !!council,
+    refetchInterval: REFRESH_MS,
+    retry: false
+  })
+  const { data: local } = useQuery({
+    queryKey: ["councilApprovalsLocal", network, council?.address],
+    queryFn: async () => loadLocalApprovals(network, council?.address as string),
+    enabled: !!council
   })
 
   return useMemo(() => {
-    if (!council || !holders) {
-      return undefined
+    if (!council || !chainId) {
+      return { chainId, sharingDown, pending: [], voided: [] as Approval[], fromLink: [] as Approval[] }
     }
-    const members = new Map<string, CouncilMember>()
-    const get = (address: string) =>
-      members.get(address) ||
-      members
-        .set(address, { address, deposited: new BigNumber(0), inWallet: new BigNumber(0), available: new BigNumber(0) })
-        .get(address)!
-    holders
-      .filter(h => h["account.address"] !== council.data.address)
-      .forEach(h => {
-        get(h["account.address"]).inWallet = new BigNumber(h.balance).div(COUNCIL_SEAT_UNITS)
-      })
-    ledger?.forEach(entry => {
-      const m = get(entry.holder.address)
-      m.deposited = entry.total_balance.plus(entry.staked)
-      m.available = entry.available_balance
-    })
-    return Array.from(members.values()).filter(m => m.deposited.plus(m.inWallet).gt(0))
-  }, [council, holders, ledger])
+    const isValid = (a: Approval) => {
+      const id = `${council.address}:${council.keys.includes(a.key)}:${a.counter}:${a.signature}:${JSON.stringify(a.action)}`
+      const known = verified.current.get(id)
+      if (known !== undefined) {
+        return known
+      }
+      const valid = isValidApproval(chainId, council, a)
+      verified.current.set(id, valid)
+      return valid
+    }
+    const fromLink = approvalsFromHash(hash).filter(isValid)
+    const all = mergeApprovals(shared || [], local || [], fromLink).filter(isValid)
+    return {
+      chainId,
+      sharingDown,
+      pending: pendingActions(council, all),
+      voided: all.filter(a => a.counter < council.counter),
+      fromLink
+    }
+  }, [council, chainId, sharingDown, shared, local, hash])
 }
 
-const addressOf = (node: { string?: string; bytes?: string }) =>
-  node.string ?? (node.bytes ? encodeAddress(node.bytes) : "")
-
-// The main-DAO proposal a council proposal vetoes, if it is a veto.
-export const vetoTarget = (proposal: Proposal): { dao: string; key: string } | undefined => {
-  if (!(proposal instanceof LambdaProposal)) {
-    return undefined
-  }
-  try {
-    const handler = proposal.metadata.lambdaHandler
-    if (handler?.handler_name !== VETO_HANDLER) {
-      return undefined
-    }
-    const [dao, key] = handler.unpacked_argument.args
-    return { dao: addressOf(dao), key: key.bytes }
-  } catch {
-    return undefined
-  }
+export interface GuardianVeto {
+  key: string
+  timestamp: string
+  hash: string
+  guardian: string
 }
 
-export const useCouncilVetoes = (councilId?: string) => {
-  const { data: proposals } = useProposals(councilId || "")
-  return useMemo(
-    () =>
-      (proposals || [])
-        .map(p => ({ proposal: p, target: vetoTarget(p) }))
-        .filter((v): v is { proposal: Proposal; target: { dao: string; key: string } } => !!v.target),
-    [proposals]
-  )
-}
-
-// Seats needed to veto: the fewest members whose votes reach the quorum, measured against the seats deposited now
-// (the contract compares votes with the deposited total). The proposer votes with one unit less.
-export const approvalsNeeded = (quorumPpm: number, depositedSeats: number) => {
-  for (let m = 1; m <= depositedSeats; m++) {
-    if (Math.floor(((m * COUNCIL_SEAT_UNITS - 1) * 1_000_000) / (depositedSeats * COUNCIL_SEAT_UNITS)) >= quorumPpm) {
-      return m
-    }
-  }
-  return depositedSeats
+// Every dropped proposal, and the ones a guardian contract dropped, newest first. When the sender is a wallet, it is the
+// proposer withdrawing their own proposal, or anyone cleaning up an expired one.
+// The explorer runs a little behind the chain, so with a council this also returns the council counter the explorer
+// had reached: vetoes of later council actions are not in the list yet.
+export const useGuardianVetoes = (daoId: string, council?: CouncilState) => {
+  const { network } = useTezos()
+  return useQuery({
+    queryKey: ["guardianVetoes", network, daoId, council?.address, council?.counter],
+    queryFn: async (): Promise<{ vetoes: GuardianVeto[]; dropped: string[]; indexedCounter?: number }> => {
+      const read = async (path: string) => {
+        const res = await fetch(`${tzktApiUrl(network)}/v1/${path}`)
+        if (!res.ok) {
+          throw new Error("Could not read the DAO's vetoes")
+        }
+        return res.json()
+      }
+      const indexedCounter = council
+        ? Number((await read(`contracts/${council.address}/storage`)).stored_counter)
+        : undefined
+      const rows: { sender: { address: string }; parameter: { value: string }; timestamp: string; hash: string }[] =
+        await read(
+          `operations/transactions?target=${daoId}&entrypoint=drop_proposal&status=applied&sort.desc=id&limit=1000&select=sender,parameter,timestamp,hash`
+        )
+      const vetoes = rows
+        .filter(r => r.sender.address.startsWith("KT1"))
+        .map(r => ({ key: r.parameter.value, timestamp: r.timestamp, hash: r.hash, guardian: r.sender.address }))
+      return { vetoes, dropped: rows.map(r => r.parameter.value), indexedCounter }
+    },
+    enabled: !!daoId && !network.startsWith("etherlink"),
+    placeholderData: keepPreviousData,
+    refetchInterval: query =>
+      council && (query.state.data?.indexedCounter ?? 0) < council.counter ? INDEXER_LAG_MS : REFRESH_MS
+  })
 }

@@ -8,7 +8,6 @@ export const GET_DAOS_QUERY = gql`
       }
       description
       address
-      guardian
       frozen_token_id
       governance_token_id
       ledgers {

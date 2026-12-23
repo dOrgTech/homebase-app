@@ -6,17 +6,14 @@ import { storageParamsToBaseDAODockerArgs } from "./mappers"
 import { GeneratorArgs, BaseDAODockerContractsDTO } from "./types"
 import { getTokenMetadata } from "services/bakingBad/tokenBalances"
 import { EnvKey, getEnv } from "services/config"
-import { Token } from "models/Token"
 
 export const API_URL = getEnv(EnvKey.REACT_APP_BASEDAO_DOCKERISED_URL)
 
 interface BaseDAODockerParams {
   template: DAOTemplate
-  // Known token details, for a token created in the same flow that the indexer may not have seen yet
-  tokenMetadata?: Token
   storage: BaseStorageParams
   originatorAddress: string
-  metadata: Pick<MetadataDeploymentResult, "deployAddress" | "keyName">
+  metadata: MetadataDeploymentResult
   network: Network
   currentLevel: number
 }
@@ -27,11 +24,13 @@ export const generateStorageContract = async ({
   originatorAddress,
   metadata,
   network,
-  currentLevel,
-  tokenMetadata: knownToken
+  currentLevel
 }: BaseDAODockerParams): Promise<string> => {
-  const tokenMetadata =
-    knownToken ?? (await getTokenMetadata(storage.governanceToken.address, network, storage.governanceToken.tokenId))
+  const tokenMetadata = await getTokenMetadata(
+    storage.governanceToken.address,
+    network,
+    storage.governanceToken.tokenId
+  )
   const args = storageParamsToBaseDAODockerArgs(storage, metadata, tokenMetadata, currentLevel)
 
   const url = `${API_URL}/${originatorAddress}/${template}?${Object.keys(args)

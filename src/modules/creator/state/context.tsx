@@ -17,8 +17,7 @@ export const INITIAL_MIGRATION_STATE: MigrationParams = {
   template: "lambda",
   guardianCouncil: {
     members: [],
-    approvals: 2,
-    periodMinutes: 5
+    approvals: 2
   },
   orgSettings: {
     guardianMode: "council",

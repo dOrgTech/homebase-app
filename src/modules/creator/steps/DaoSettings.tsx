@@ -42,7 +42,8 @@ const GUARDIAN_OPTIONS: { mode: GuardianMode; title: string; description: string
   {
     mode: "council",
     title: "Guardian council (recommended)",
-    description: "A small group, one vote each, that can veto a proposal within minutes. You choose the members next."
+    description:
+      "A small group that can veto a proposal as soon as enough members approve. You choose the members next."
   },
   {
     mode: "contract",

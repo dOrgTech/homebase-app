@@ -13,8 +13,7 @@ import { useParams } from "react-router"
 import { useAgoraTopic } from "services/agora/hooks/useTopic"
 import { BaseDAO } from "services/contracts/baseDAO"
 import { useDropProposal } from "services/contracts/baseDAO/hooks/useDropProposal"
-import { SEATS_HANDLER, VETO_HANDLER } from "services/contracts/baseDAO/guardianCouncil"
-import { useCouncilAddress, useCouncilVetoes } from "services/services/dao/hooks/useGuardianCouncil"
+import { useGuardianVetoes } from "services/services/dao/hooks/useGuardianCouncil"
 import { parseUnits, toShortAddress } from "services/contracts/utils"
 import { useDAO } from "services/services/dao/hooks/useDAO"
 import { useProposal } from "services/services/dao/hooks/useProposal"
@@ -189,8 +188,6 @@ const proposalKindLabel = (proposal: Proposal | undefined): string => {
   if (lambdaType === "add_handler") return "Add Function Proposal"
   if (lambdaType === "remove_handler") return "Remove Function Proposal"
   if (lambdaType === "execute_handler") {
-    if (lambdaHandler?.handler_name === VETO_HANDLER) return "Veto Proposal"
-    if (lambdaHandler?.handler_name === SEATS_HANDLER) return "New Council Member Proposal"
     if (lambdaHandler?.handler_name === "transfer_proposal") {
       // Lambda DAOs send registry edits through the transfer handler.
       const { transfers, list } = proposal.metadata
@@ -215,17 +212,8 @@ export const ProposalDetails: React.FC = () => {
   const theme = useTheme<Theme>()
   const { data: proposal } = useProposal(daoId, proposalId)
   const { data: dao, cycleInfo } = useDAO(daoId)
-  const councilId = useCouncilAddress(daoId)
-  const councilVetoes = useCouncilVetoes(councilId)
-  // A proposal dropped by an executed veto of the DAO's guardian council
-  const vetoedByCouncil =
-    !!cycleInfo &&
-    councilVetoes.some(
-      v =>
-        v.target.dao === daoId &&
-        v.target.key === proposalId &&
-        v.proposal.getStatus(cycleInfo.currentLevel).status === ProposalStatus.EXECUTED
-    )
+  const { data: guardianVetoes } = useGuardianVetoes(daoId)
+  const vetoed = !!guardianVetoes?.vetoes.some(v => v.key === proposalId)
   const isMobileSmall = useMediaQuery(theme.breakpoints.down("lg"))
   const { mutate: dropProposal } = useDropProposal()
   const { data: holdings } = useDAOHoldings(daoId)
@@ -463,9 +451,9 @@ export const ProposalDetails: React.FC = () => {
                       {" "}
                       <StatusBadge status={status} />{" "}
                     </Grid>
-                    {vetoedByCouncil && (
+                    {vetoed && (
                       <Grid item>
-                        <DescriptionText color="secondary">Vetoed by the guardian council</DescriptionText>
+                        <DescriptionText color="secondary">Vetoed by the guardian</DescriptionText>
                       </Grid>
                     )}
 

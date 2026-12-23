@@ -8,7 +8,7 @@ import { Token } from "models/Token"
 
 export const storageParamsToBaseDAODockerArgs = (
   storage: BaseStorageParams,
-  metadata: Pick<MetadataDeploymentResult, "deployAddress" | "keyName">,
+  metadata: MetadataDeploymentResult,
   token: Token,
   currentLevel: number
 ): GeneratorArgs => ({
@@ -36,7 +36,7 @@ export const storageParamsToBaseDAODockerArgs = (
   max_xtz_amount: `${xtzToMutez(new BigNumber(storage.extra.maxXtzAmount)).toFixed()}mutez`
 })
 
-const formatMetadata = ({ deployAddress, keyName }: Pick<MetadataDeploymentResult, "deployAddress" | "keyName">) => {
+const formatMetadata = ({ deployAddress, keyName }: MetadataDeploymentResult) => {
   return `'(Big_map.literal [
     ("", 0x${stringToBytes(`tezos-storage://${deployAddress}/${keyName}`)});
   ])'`

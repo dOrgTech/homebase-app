@@ -188,7 +188,6 @@ export interface DAOListItem {
   }
   description: string
   address: string
-  guardian?: string
   frozen_token_id: string
   governance_token_id: string
   ledgers?: {
