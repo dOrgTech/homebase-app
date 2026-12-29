@@ -61,17 +61,20 @@ export const useTezos = (): WalletConnectReturn => {
   const handleTezosNetworkChange = useCallback(
     async (newNetwork: Network) => {
       const newTezos: TezosToolkit = createTezos(newNetwork)
+      // The wallet stays disconnected until it approves the new network
+      dispatch({
+        type: TezosActionType.UPDATE_TEZOS,
+        payload: {
+          network: newNetwork,
+          tezos: newTezos,
+          account: "",
+          wallet: undefined
+        }
+      })
       if (!account) {
-        dispatch({
-          type: TezosActionType.UPDATE_TEZOS,
-          payload: {
-            network: newNetwork,
-            tezos: newTezos,
-            account: "",
-            wallet: undefined
-          }
-        })
-      } else {
+        return
+      }
+      try {
         const { wallet } = await connectWithBeacon(newNetwork)
         newTezos.setProvider({ wallet })
         const newAccount = await newTezos.wallet.pkh()
@@ -85,6 +88,8 @@ export const useTezos = (): WalletConnectReturn => {
             wallet
           }
         })
+      } catch (e) {
+        console.warn("The wallet was not connected to the new network", e)
       }
     },
     [dispatch, account]

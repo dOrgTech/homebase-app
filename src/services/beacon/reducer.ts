@@ -34,7 +34,8 @@ export const reducer = (state: TezosState, action: TezosAction): TezosState => {
     case TezosActionType.RESET_TEZOS:
       return {
         ...state,
-        tezos: tezos,
+        // The network may have changed since the page loaded
+        tezos: state.network.startsWith("etherlink") ? state.tezos : createTezos(state.network),
         account: "",
         wallet: undefined
       }
